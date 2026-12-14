@@ -59,20 +59,22 @@
 
   <!-- pinned section -->
   <text x="224" y="82" font-size="12" font-weight="600" fill="#6E7781">Pinned (2)</text>
-  <text x="232" y="111" font-size="13" fill="#1F2328">Refactor billing service</text>
-  <rect x="784" y="98" width="72" height="18" rx="9" fill="#E6F7ED" stroke="#7CD9A5"/>
-  <text x="820" y="111" font-size="11" fill="#1A7F37" text-anchor="middle">Answering</text>
-  <text x="232" y="143" font-size="13" fill="#1F2328">Update API docs</text>
+  <rect x="232" y="98" width="62" height="16" rx="8" fill="#E6F7ED" stroke="#7CD9A5"/>
+  <text x="263" y="107" font-size="11" fill="#1A7F37" text-anchor="middle">Answering</text>
+  <text x="302" y="111" font-size="13" fill="#1F2328">Refactor billing service</text>
+  <rect x="232" y="130" width="38" height="16" rx="8" fill="#F2F3F5" stroke="#D0D5DD"/>
+  <text x="251" y="139" font-size="11" fill="#667085" text-anchor="middle">Done</text>
+  <text x="302" y="143" font-size="13" fill="#1F2328">Update API docs</text>
 
   <!-- attention section -->
   <text x="224" y="176" font-size="12" font-weight="600" fill="#6E7781">Needs attention (3)</text>
-  <text x="232" y="205" font-size="13" fill="#1F2328">Fix login redirect</text>
-  <rect x="784" y="192" width="72" height="18" rx="9" fill="#E6F7ED" stroke="#7CD9A5"/>
-  <text x="820" y="205" font-size="11" fill="#1A7F37" text-anchor="middle">Answering</text>
-  <text x="232" y="237" font-size="13" fill="#1F2328">Review PR #128</text>
-  <rect x="796" y="224" width="60" height="18" rx="9" fill="#FDF3D7" stroke="#E3B341"/>
-  <text x="826" y="237" font-size="11" fill="#9A6700" text-anchor="middle">Waiting</text>
-  <text x="232" y="269" font-size="13" fill="#1F2328">Nightly build #482</text>
-  <rect x="803" y="256" width="53" height="18" rx="9" fill="#FDE8E8" stroke="#F98787"/>
-  <text x="829.5" y="269" font-size="11" fill="#D1242F" text-anchor="middle">Unread</text>
+  <rect x="232" y="192" width="62" height="16" rx="8" fill="#E6F7ED" stroke="#7CD9A5"/>
+  <text x="263" y="201" font-size="11" fill="#1A7F37" text-anchor="middle">Answering</text>
+  <text x="302" y="205" font-size="13" fill="#1F2328">Fix login redirect</text>
+  <rect x="232" y="224" width="52" height="16" rx="8" fill="#FDF3D7" stroke="#E3B341"/>
+  <text x="258" y="233" font-size="11" fill="#9A6700" text-anchor="middle">Waiting</text>
+  <text x="302" y="237" font-size="13" fill="#1F2328">Review PR #128</text>
+  <rect x="232" y="256" width="42" height="16" rx="8" fill="#FDE8E8" stroke="#F98787"/>
+  <text x="253" y="265" font-size="11" fill="#D1242F" text-anchor="middle">Unread</text>
+  <text x="302" y="269" font-size="13" fill="#1F2328">Nightly build #482</text>
 </svg>

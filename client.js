@@ -16,6 +16,7 @@ window.__ModuleLoader__.load({
       'chip.running': '正在回答',
       'chip.pending': '等待交互',
       'chip.unread': '未读',
+      'chip.done': '已完成',
       'empty.pinned': '没有置顶的会话',
       'empty.attention': '没有需要关注的会话',
       'state.loading': '正在加载…',
@@ -28,6 +29,7 @@ window.__ModuleLoader__.load({
       'chip.running': 'Answering',
       'chip.pending': 'Waiting',
       'chip.unread': 'Unread',
+      'chip.done': 'Done',
       'empty.pinned': 'No pinned sessions',
       'empty.attention': 'Nothing needs attention',
       'state.loading': 'Loading…',
@@ -40,6 +42,7 @@ window.__ModuleLoader__.load({
       'chip.running': '応答中',
       'chip.pending': '待機中',
       'chip.unread': '未読',
+      'chip.done': '完了',
       'empty.pinned': 'ピン留めのセッションはありません',
       'empty.attention': '要対応のセッションはありません',
       'state.loading': '読み込み中…',
@@ -52,6 +55,7 @@ window.__ModuleLoader__.load({
       'chip.running': 'Respondiendo',
       'chip.pending': 'En espera',
       'chip.unread': 'No leídas',
+      'chip.done': 'Completada',
       'empty.pinned': 'No hay sesiones fijadas',
       'empty.attention': 'Ninguna sesión requiere atención',
       'state.loading': 'Cargando…',
@@ -64,6 +68,7 @@ window.__ModuleLoader__.load({
       'chip.running': 'En cours de réponse',
       'chip.pending': 'En attente',
       'chip.unread': 'Non lues',
+      'chip.done': 'Terminée',
       'empty.pinned': 'Aucune session épinglée',
       'empty.attention': 'Aucune session ne nécessite une attention',
       'state.loading': 'Chargement…',
@@ -76,6 +81,7 @@ window.__ModuleLoader__.load({
       'chip.running': 'antwortet',
       'chip.pending': 'Wartet',
       'chip.unread': 'Ungelesen',
+      'chip.done': 'Abgeschlossen',
       'empty.pinned': 'Keine angehefteten Sitzungen',
       'empty.attention': 'Keine Sitzung braucht Aufmerksamkeit',
       'state.loading': 'Wird geladen…',
@@ -88,6 +94,7 @@ window.__ModuleLoader__.load({
       'chip.running': 'Отвечает',
       'chip.pending': 'Ожидание',
       'chip.unread': 'Не прочитано',
+      'chip.done': 'Завершено',
       'empty.pinned': 'Нет закреплённых сессий',
       'empty.attention': 'Нет сессий, требующих внимания',
       'state.loading': 'Загрузка…',
@@ -100,6 +107,7 @@ window.__ModuleLoader__.load({
       'chip.running': 'Respondendo',
       'chip.pending': 'Aguardando',
       'chip.unread': 'Não lidas',
+      'chip.done': 'Concluída',
       'empty.pinned': 'Nenhuma sessão fixada',
       'empty.attention': 'Nenhuma sessão precisa de atenção',
       'state.loading': 'Carregando…',
@@ -177,13 +185,14 @@ window.__ModuleLoader__.load({
       '.dsf-row{display:flex;align-items:center;gap:8px;width:100%;padding:7px 8px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;text-align:left;cursor:pointer;}',
       '.dsf-row:hover{background:var(--dsw-alias-bg-layer-2);}',
       '.dsf-row:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px;}',
+      '.dsf-slot{flex:0 0 58px;display:flex;align-items:center;}',
       '.dsf-title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
-      '.dsf-chips{display:flex;flex:none;gap:4px;}',
-      '.dsf-chip{font-size:11px;line-height:1;padding:3px 6px;border-radius:999px;border:1px solid currentColor;}',
-      '.dsf-chip-running{color:var(--dsw-alias-state-success-primary);}',
-      '.dsf-chip-pending{color:var(--dsw-alias-state-warn-primary);}',
-      '.dsf-chip-unread{color:var(--dsw-alias-brand-primary);}',
-      '.dsf-chip-failed{color:var(--dsw-alias-state-error-primary);}',
+      '.dsf-pill{flex:none;font-size:11px;line-height:1;padding:3px 6px;border-radius:999px;border:1px solid transparent;white-space:nowrap;}',
+      '.dsf-pill-running{color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 40%,transparent);}',
+      '.dsf-pill-pending{color:var(--dsw-alias-state-warn-primary);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 12%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 40%,transparent);}',
+      '.dsf-pill-unread{color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 40%,transparent);}',
+      '.dsf-pill-failed{color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 40%,transparent);}',
+      '.dsf-pill-done{color:var(--dsw-alias-label-secondary);background:color-mix(in srgb,var(--dsw-alias-label-secondary) 12%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-label-secondary) 30%,transparent);}',
       '.dsf-empty{font-size:12px;color:var(--dsw-alias-label-secondary);padding:4px 8px;}',
       '.dsf-badge{font-size:11px;line-height:1;padding:2px 5px;border-radius:999px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base);}',
       '.dsf-badge-dot{display:inline-block;width:7px;height:7px;border-radius:999px;background:var(--dsw-alias-state-warn-primary);}',
@@ -232,24 +241,28 @@ window.__ModuleLoader__.load({
           );
         }
 
-        /** One Session row with its status chips; used by both sections. */
-        function SessionRow({ item, t, onOpen }) {
-          const row = item.row;
-          const chips = [];
-          if (item.running) chips.push(h('span', { key: 'running', className: 'dsf-chip dsf-chip-running' }, t('chip.running')));
-          if (item.pending) chips.push(h('span', { key: 'pending', className: 'dsf-chip dsf-chip-pending' }, t('chip.pending')));
+        /** Status capsule priority: answering > waiting > unread > done. */
+        function pillFor(item, t) {
+          if (item.running) return { cls: 'dsf-pill-running', text: t('chip.running') };
+          if (item.pending) return { cls: 'dsf-pill-pending', text: t('chip.pending') };
           if (item.unread) {
-            chips.push(h('span', {
-              key: 'unread',
-              className: item.failed ? 'dsf-chip dsf-chip-unread dsf-chip-failed' : 'dsf-chip dsf-chip-unread',
-            }, t('chip.unread')));
+            return item.failed
+              ? { cls: 'dsf-pill-failed', text: t('chip.unread') }
+              : { cls: 'dsf-pill-unread', text: t('chip.unread') };
           }
+          return { cls: 'dsf-pill-done', text: t('chip.done') };
+        }
+
+        /** One Session row: status capsule in an equal-width slot, then title. */
+        function SessionRow({ item, t, onOpen }) {
+          const pill = pillFor(item, t);
           return h('button', {
-            type: 'button', className: 'dsf-row', title: row.displayTitle,
+            type: 'button', className: 'dsf-row', title: item.row.displayTitle,
             onClick: () => onOpen(item.id),
           },
-            h('span', { className: 'dsf-title' }, row.displayTitle),
-            chips.length > 0 ? h('span', { className: 'dsf-chips' }, chips) : null,
+            h('span', { className: 'dsf-slot' },
+              h('span', { className: 'dsf-pill ' + pill.cls }, pill.text)),
+            h('span', { className: 'dsf-title' }, item.row.displayTitle),
           );
         }
 
