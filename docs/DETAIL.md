@@ -16,7 +16,9 @@ you should look at:
   recently active first. Archived, blank, and subagent Sessions are excluded:
   delegated subagent tasks are not your own unread work.
 
-Clicking a row opens that Session in the conversation view. The sidebar row
+Clicking a row opens that Session in the conversation view. Each row also
+shows the Session's work directory on the right, tail-truncated so it never
+leaves the panel; hovering the row reveals the full path. The sidebar row
 shows a count badge — every Session needing attention, pinned or not — while
 any Session needs attention; the collapsed rail shows a small dot instead.
 
@@ -35,8 +37,10 @@ stay with the built-in session list; this panel only summarizes.
   已归档、空白以及子代理会话不会列出：子代理承接的委托任务不属于
   你本人的未读工作。
 
-点击某一行会打开该会话。存在需要关注的会话时，侧边栏入口会显示数量
-徽标（统计所有需要关注的会话，含置顶的）；侧边栏收起时显示为小圆点。
+点击某一行会打开该会话。每行右侧显示会话所在工作目录（超长时保留
+尾部并省略），悬浮该行可查看完整路径。存在需要关注的会话时，侧边栏
+入口会显示数量徽标（统计所有需要关注的会话，含置顶的）；侧边栏收起时
+显示为小圆点。
 
 面板读取共享的会话状态与工作区数据，随会话开始、结束或完成轮次实时更新。
 已读/未读标记与置顶操作仍由内置会话列表负责，本面板只做汇总展示。

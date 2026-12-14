@@ -152,12 +152,18 @@ window.__ModuleLoader__.load({
     function computeFocus(workspaces, sessions, status) {
       const byId = sessions.byId || {};
       const archived = new Set(workspaces.archivedSessionIds || []);
+      // sessionId -> owning Workspace path, the fallback directory for a row.
+      const workspacePaths = new Map();
+      for (const ws of workspaces.items || []) {
+        for (const sid of ws.sessionIds || []) workspacePaths.set(sid, ws.path);
+      }
+      const dirOf = (id, row) => row.cwd || workspacePaths.get(id) || '';
       const pinned = [];
       let flagged = 0;
       for (const id of workspaces.pinnedSessionIds || []) {
         if (!eligible(id, byId, archived)) continue;
         const row = byId[id];
-        const item = Object.assign({ id, row }, flagsFor(id, row, status));
+        const item = Object.assign({ id, row, dir: dirOf(id, row) }, flagsFor(id, row, status));
         if (item.needsAttention) flagged++;
         pinned.push(item);
       }
@@ -167,7 +173,7 @@ window.__ModuleLoader__.load({
         if (pinnedSet.has(id) || !eligible(id, byId, archived)) continue;
         const row = byId[id];
         if (isSubagent(row)) continue;
-        const item = Object.assign({ id, row }, flagsFor(id, row, status));
+        const item = Object.assign({ id, row, dir: dirOf(id, row) }, flagsFor(id, row, status));
         if (!item.needsAttention) continue;
         flagged++;
         attention.push(item);
@@ -187,6 +193,7 @@ window.__ModuleLoader__.load({
       '.dsf-row:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px;}',
       '.dsf-slot{flex:0 0 58px;display:flex;align-items:center;}',
       '.dsf-title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+      '.dsf-path{flex:0 1 auto;min-width:0;max-width:40%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--dsw-alias-label-secondary);font-size:11px;}',
       '.dsf-pill{flex:none;font-size:11px;line-height:1;padding:3px 6px;border-radius:999px;border:1px solid transparent;white-space:nowrap;}',
       '.dsf-pill-running{color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 40%,transparent);}',
       '.dsf-pill-pending{color:var(--dsw-alias-state-warn-primary);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 12%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 40%,transparent);}',
@@ -194,6 +201,7 @@ window.__ModuleLoader__.load({
       '.dsf-pill-failed{color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 40%,transparent);}',
       '.dsf-pill-done{color:var(--dsw-alias-label-secondary);background:color-mix(in srgb,var(--dsw-alias-label-secondary) 12%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-label-secondary) 30%,transparent);}',
       '.dsf-empty{font-size:12px;color:var(--dsw-alias-label-secondary);padding:4px 8px;}',
+      '.dsf-tip{position:fixed;z-index:60;max-width:min(420px,calc(100vw - 32px));max-height:35vh;overflow:hidden;padding:8px 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary);font-size:12px;line-height:1.5;white-space:normal;overflow-wrap:anywhere;pointer-events:none;}',
       '.dsf-badge{font-size:11px;line-height:1;padding:2px 5px;border-radius:999px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base);}',
       '.dsf-badge-dot{display:inline-block;width:7px;height:7px;border-radius:999px;background:var(--dsw-alias-state-warn-primary);}',
     ].join('\n');
@@ -253,16 +261,21 @@ window.__ModuleLoader__.load({
           return { cls: 'dsf-pill-done', text: t('chip.done') };
         }
 
-        /** One Session row: status capsule in an equal-width slot, then title. */
-        function SessionRow({ item, t, onOpen }) {
+        /** One Session row: capsule slot, title, and the trailing work directory. */
+        function SessionRow({ item, t, onOpen, rowProps }) {
           const pill = pillFor(item, t);
+          const dir = item.dir || '';
+          // Keep the tail of long paths readable; the hover bubble carries the full path.
+          const shortDir = dir.length > 44 ? `…${dir.slice(-43)}` : dir;
           return h('button', {
-            type: 'button', className: 'dsf-row', title: item.row.displayTitle,
+            type: 'button', className: 'dsf-row',
             onClick: () => onOpen(item.id),
+            ...(rowProps || {}),
           },
             h('span', { className: 'dsf-slot' },
               h('span', { className: 'dsf-pill ' + pill.cls }, pill.text)),
             h('span', { className: 'dsf-title' }, item.row.displayTitle),
+            dir ? h('span', { className: 'dsf-path' }, shortDir) : null,
           );
         }
 
@@ -287,6 +300,18 @@ window.__ModuleLoader__.load({
         /** The main-column panel: pinned first, then sessions needing attention. */
         function FocusPanel(props) {
           const t = props.t || ((key) => key);
+          const [tip, setTip] = React.useState(null);
+          const Portal = typeof props.useDocumentPortal === 'function' ? props.useDocumentPortal() : null;
+          const showTip = (dir, rect) => {
+            if (dir) setTip({ dir, top: rect.top, bottom: rect.bottom, right: rect.right });
+          };
+          const hideTip = () => setTip(null);
+          const rowProps = (dir) => ({
+            onMouseEnter: (event) => showTip(dir, event.currentTarget.getBoundingClientRect()),
+            onMouseLeave: hideTip,
+            onFocus: (event) => showTip(dir, event.currentTarget.getBoundingClientRect()),
+            onBlur: hideTip,
+          });
           const workspaces = props.useWorkspaces(snapshot => snapshot);
           const sessions = props.useSessions(snapshot => snapshot);
           const status = props.useSessionStatus(snapshot => snapshot);
@@ -300,6 +325,9 @@ window.__ModuleLoader__.load({
           const { pinned, attention } = computeFocus(workspaces, sessions, status);
           const loading = workspaces.state === 'loading' || workspaces.phase === 'pending';
           const busyText = loading ? t('state.loading') : '';
+          const vw = typeof window !== 'undefined' ? window.innerWidth : 1200;
+          const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+          const above = tip !== null && tip.top > 120;
           return h('div', { className: 'dsf-panel' },
             h('style', null, CSS),
             h('div', { className: 'dsf-header' }, t('panel.label')),
@@ -307,14 +335,23 @@ window.__ModuleLoader__.load({
               title: t('section.pinned'), count: pinned.length,
               text: pinned.length === 0 && busyText !== '' ? busyText : t('empty.pinned'),
             },
-              pinned.map(item => h(SessionRow, { key: item.id, item, t, onOpen: openSession })),
+              pinned.map(item => h(SessionRow, { key: item.id, item, t, onOpen: openSession, rowProps: rowProps(item.dir) })),
             ),
             h(Section, {
               title: t('section.attention'), count: attention.length,
               text: attention.length === 0 && busyText !== '' ? busyText : t('empty.attention'),
             },
-              attention.map(item => h(SessionRow, { key: item.id, item, t, onOpen: openSession })),
+              attention.map(item => h(SessionRow, { key: item.id, item, t, onOpen: openSession, rowProps: rowProps(item.dir) })),
             ),
+            tip !== null && Portal !== null ? h(Portal, null, h('div', {
+              className: 'dsf-tip', role: 'tooltip',
+              // Right-anchored so the shrink-to-fit width measures from the
+              // viewport's left edge, never collapsing against a near-edge `left`.
+              style: {
+                right: Math.max(16, vw - tip.right),
+                ...(above ? { bottom: vh - tip.top + 6 } : { top: tip.bottom + 6 }),
+              },
+            }, tip.dir)) : null,
           );
         }
 
