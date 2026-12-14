@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Session focus",
+    "description": "Adds a sidebar panel listing pinned sessions and sessions that are answering, waiting for input, or unread.",
+    "detail": "docs/DETAIL.md"
+  }
+}
