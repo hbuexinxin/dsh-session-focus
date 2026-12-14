@@ -1,0 +1,93 @@
+<div align="center">
+
+# 会话聚焦 · Session focus
+
+**简体中文** | [English](#english)
+
+[![DSH](https://img.shields.io/badge/DeepSeek%20Harness-%E2%89%A50.3.0--rc.1-5B7CFA)](https://github.com/hbuexinxin/dsh-session-focus)
+[![Platform](https://img.shields.io/badge/platform-Web%20%2F%20Desktop-6E7781)](https://github.com/hbuexinxin/dsh-session-focus)
+
+一个 DeepSeek Harness 侧边栏插件：把**置顶**与**需要关注**（正在回答 / 等待交互 / 未读）的会话汇聚到左侧栏的一个入口里，随状态实时更新。
+
+![Session focus 预览：左侧栏入口与面板分区](docs/preview.svg)
+
+</div>
+
+## ✨ 功能特性
+
+- **左侧栏独立入口** —— 在 Plugins / Schedules 等入口旁新增"会话聚焦"图标行，标签随界面语言切换（支持中、英、日、法、德、俄、葡、西 8 种语言）。
+- **两个分区**
+  - **置顶**：按置顶顺序列出你手动置顶的会话；置顶会话若正在回答或未读，同样显示状态标签。
+  - **需要关注**：正在回答、等待你处理（审批 / 计划审阅）、或有未读完成轮次的会话，按最近活跃排序；以执行错误结束的未读轮次标红。
+- **数量徽标** —— 存在需要关注的会话时，入口行显示计数（收起窄栏时显示小圆点），一眼获知待处理量。
+- **点击直达** —— 点击任意一行立即打开对应会话。
+- **实时且只读** —— 数据来自宿主共享的会话状态表与工作区快照，会话开始、结束、完成轮次时自动刷新；插件不写任何状态、不联网、不收集数据。
+- **不打扰** —— 已归档、空白会话以及**子代理会话**（委托任务）不会进入"需要关注"列表；已读/未读标记与置顶操作仍由内置会话列表负责，本插件只做汇总。
+
+## 📦 安装
+
+要求：DeepSeek Harness ≥ `0.3.0-rc.1`。
+
+```sh
+git clone https://github.com/hbuexinxin/dsh-session-focus.git
+```
+
+然后在 DSH 中打开 **Plugins** 页面 → **Add plugin** → 选择克隆出来的目录（例如 `dsh-session-focus/`）。安装后插件立即生效，并在重启后保留；无需额外配置。
+
+## 🖱️ 使用
+
+1. 在左侧栏点击 **会话聚焦** 入口打开面板。
+2. **置顶** 区查看你置顶的会话；**需要关注** 区查看正在回答、等待交互或未读的会话。
+3. 状态标签含义：
+   | 标签 | 含义 |
+   |---|---|
+   | 🟢 正在回答 | 会话正在生成回答 |
+   | 🟡 等待交互 | 有审批或计划审阅在等你 |
+   | 🔵 未读 | 有未读的完成轮次 |
+   | 🔴 未读（红） | 未读轮次以执行错误结束 |
+4. 点击任意行打开该会话；入口上的徽标数字 = 当前需要关注的会话总数（含置顶的）。
+
+## ⚙️ 工作原理
+
+面板不订阅会话事件、也不重新扫描日志，而是直接读取客户端已有的三块共享快照：
+
+| 数据 | 来源 | 用途 |
+|---|---|---|
+| 置顶集合、归档集合 | Workspace 快照（`pinnedSessionIds` / `archivedSessionIds`） | "置顶"分区与过滤 |
+| 会话目录、标题、最近活跃 | Session 列表快照（`ids` / `byId`） | 行内容与排序 |
+| 运行中 / 等待交互 / 未读 / 失败 | Session 状态表（`useSessionStatus`） | "需要关注"分区与徽标计数 |
+
+子代理会话（`origin: 'subagent'`）按宿主目录规则从"需要关注"中排除；点击行通过 `uiWorkspace.openSession` 走宿主的标准导航。
+
+## 🔧 仓库结构
+
+```
+dsh-session-focus/
+├── package.json        # 包清单：dsh.bundle 补丁 + dsh.client 声明
+├── cordis.patch.yml    # Loader 补丁层：插入 session-focus 行
+├── index.js            # Host 半（空实现，渲染全在客户端）
+├── client.js           # Client 半：槽位注册、数据筛选、面板渲染
+├── icon.svg            # 插件图标
+├── locale/*.json       # 8 种语言的 meta 标题/描述
+└── docs/
+    ├── DETAIL.md       # Plugin Manager 详情页文档
+    └── preview.svg     # 本预览图
+```
+
+## English
+
+Session focus adds one entry to the DeepSeek Harness left sidebar that gathers
+the Sessions worth your attention: **pinned** Sessions and Sessions that are
+**answering**, **waiting for input**, or **unread** — with a live count badge,
+click-to-open rows, and eight UI languages. It reads shared Session status and
+Workspace snapshots only: no session events are subscribed, nothing is
+written, no network access, and subagent Sessions are excluded from the
+attention list.
+
+Install: clone this repository, then open **Plugins → Add plugin** in DSH and
+pick the directory. Requires DeepSeek Harness ≥ `0.3.0-rc.1`. See
+[docs/DETAIL.md](docs/DETAIL.md) for the full detail document.
+
+## License
+
+No license declared yet — please open an issue if you plan to reuse this code.
