@@ -24,6 +24,7 @@ window.__ModuleLoader__.load({
       'chip.pending': '等待交互',
       'chip.unread': '未读',
       'chip.done': '已完成',
+      'action.markRead': '标记已读',
       'empty.pinned': '没有置顶的会话',
       'empty.attention': '没有需要关注的会话',
       'state.loading': '正在加载…',
@@ -38,6 +39,7 @@ window.__ModuleLoader__.load({
       'chip.pending': 'Waiting',
       'chip.unread': 'Unread',
       'chip.done': 'Done',
+      'action.markRead': 'Mark as read',
       'empty.pinned': 'No pinned sessions',
       'empty.attention': 'Nothing needs attention',
       'state.loading': 'Loading…',
@@ -52,6 +54,7 @@ window.__ModuleLoader__.load({
       'chip.pending': '待機中',
       'chip.unread': '未読',
       'chip.done': '完了',
+      'action.markRead': '既読にする',
       'empty.pinned': 'ピン留めのセッションはありません',
       'empty.attention': '要対応のセッションはありません',
       'state.loading': '読み込み中…',
@@ -66,6 +69,7 @@ window.__ModuleLoader__.load({
       'chip.pending': 'En espera',
       'chip.unread': 'No leídas',
       'chip.done': 'Completada',
+      'action.markRead': 'Marcar como leída',
       'empty.pinned': 'No hay sesiones fijadas',
       'empty.attention': 'Ninguna sesión requiere atención',
       'state.loading': 'Cargando…',
@@ -80,6 +84,7 @@ window.__ModuleLoader__.load({
       'chip.pending': 'En attente',
       'chip.unread': 'Non lues',
       'chip.done': 'Terminée',
+      'action.markRead': 'Marquer comme lue',
       'empty.pinned': 'Aucune session épinglée',
       'empty.attention': 'Aucune session ne nécessite une attention',
       'state.loading': 'Chargement…',
@@ -94,6 +99,7 @@ window.__ModuleLoader__.load({
       'chip.pending': 'Wartet',
       'chip.unread': 'Ungelesen',
       'chip.done': 'Abgeschlossen',
+      'action.markRead': 'Als gelesen markieren',
       'empty.pinned': 'Keine angehefteten Sitzungen',
       'empty.attention': 'Keine Sitzung braucht Aufmerksamkeit',
       'state.loading': 'Wird geladen…',
@@ -108,6 +114,7 @@ window.__ModuleLoader__.load({
       'chip.pending': 'Ожидание',
       'chip.unread': 'Не прочитано',
       'chip.done': 'Завершено',
+      'action.markRead': 'Отметить прочитанным',
       'empty.pinned': 'Нет закреплённых сессий',
       'empty.attention': 'Нет сессий, требующих внимания',
       'state.loading': 'Загрузка…',
@@ -122,6 +129,7 @@ window.__ModuleLoader__.load({
       'chip.pending': 'Aguardando',
       'chip.unread': 'Não lidas',
       'chip.done': 'Concluída',
+      'action.markRead': 'Marcar como lida',
       'empty.pinned': 'Nenhuma sessão fixada',
       'empty.attention': 'Nenhuma sessão precisa de atenção',
       'state.loading': 'Carregando…',
@@ -211,9 +219,13 @@ window.__ModuleLoader__.load({
       '.dsf-section{margin-bottom:18px;}',
       '.dsf-section-title{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary);padding:4px 8px;}',
       '.dsf-section-count{font-weight:400;}',
-      '.dsf-row{display:flex;align-items:center;gap:8px;width:100%;padding:7px 8px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;text-align:left;cursor:pointer;}',
+      '.dsf-row{display:flex;align-items:center;gap:8px;width:100%;padding:7px 8px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;text-align:left;}',
       '.dsf-row:hover{background:var(--dsw-alias-bg-layer-2);box-shadow:inset 0 0 0 1px var(--dsw-alias-border-l1);}',
       '.dsf-row:hover .dsf-path{color:var(--dsw-alias-label-primary);}',
+      '.dsf-row-main{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:8px;background:transparent;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer;}',
+      '.dsf-row-main:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;border-radius:6px;}',
+      'button.dsf-state{cursor:pointer;}',
+      '.dsf-state:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}',
       '.dsf-row:hover .dsf-state-running{background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 20%,transparent);}',
       '.dsf-row:hover .dsf-state-pending{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 20%,transparent);}',
       '.dsf-row:hover .dsf-state-unread{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 20%,transparent);}',
@@ -257,7 +269,7 @@ window.__ModuleLoader__.load({
     // Plugin
     // ------------------------------------------------------------------
     return {
-      inject: ['slots', 'locale', 'uiWorkspace'],
+      inject: ['slots', 'locale', 'uiWorkspace', 'remote', 'remote.sessionStatus'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'dsh-session-focus: dictionaries');
 
@@ -351,23 +363,43 @@ window.__ModuleLoader__.load({
           );
         }
 
-        /** One Session row: state capsule (icon + text), title, work directory. */
+        /** One Session row: state capsule, title, work directory.
+         *  Unread capsules are buttons marking the Session read in place
+         *  (no navigation); the rest of the row still opens the Session. */
         function SessionRow({ item, t, onOpen, rowProps }) {
           const st = statusOf(item, t);
           const dir = item.dir || '';
           // Keep the tail of long paths readable; the hover bubble carries the full path.
           const shortDir = dir.length > 44 ? `…${dir.slice(-43)}` : dir;
-          return h('button', {
-            type: 'button', className: 'dsf-row',
-            onClick: () => onOpen(item.id),
-            ...(rowProps || {}),
-          },
-            h('span', { className: 'dsf-state dsf-state-' + st.kind, role: 'img', 'aria-label': st.label },
-              h('svg', { viewBox: '0 0 24 24', width: 10, height: 10, 'aria-hidden': true, focusable: false },
-                ICONS[ICON_SHAPE[st.kind]]),
-              h('span', null, st.label)),
-            h('span', { className: 'dsf-title' }, item.row.displayTitle),
-            dir ? h('span', { className: 'dsf-path' }, shortDir) : null,
+          const markable = st.kind === 'unread' || st.kind === 'failed';
+          const capsuleProps = markable ? {
+            type: 'button',
+            className: 'dsf-state dsf-state-' + st.kind,
+            title: t('action.markRead'),
+            'aria-label': `${st.label} · ${t('action.markRead')}`,
+            onClick: (event) => {
+              event.stopPropagation();
+              markRead(item.id);
+            },
+          } : {
+            className: 'dsf-state dsf-state-' + st.kind,
+            role: 'img',
+            'aria-label': st.label,
+          };
+          const capsule = h(markable ? 'button' : 'span', capsuleProps,
+            h('svg', { viewBox: '0 0 24 24', width: 10, height: 10, 'aria-hidden': true, focusable: false },
+              ICONS[ICON_SHAPE[st.kind]]),
+            h('span', null, st.label),
+          );
+          return h('div', { className: 'dsf-row', ...(rowProps || {}) },
+            capsule,
+            h('button', {
+              type: 'button', className: 'dsf-row-main',
+              onClick: () => onOpen(item.id),
+            },
+              h('span', { className: 'dsf-title' }, item.row.displayTitle),
+              dir ? h('span', { className: 'dsf-path' }, shortDir) : null,
+            ),
           );
         }
 
@@ -387,6 +419,21 @@ window.__ModuleLoader__.load({
           } catch (error) {
             console.warn('session-focus: failed to open session', sessionId, error);
           }
+        }
+
+        /** Mark a Session read in place through the shared reading remote.
+         *  The Host clamps throughTurn to its known completion, so an
+         *  unbounded position clears the unread reminder without guessing
+         *  the turn count; a refused mark is logged and leaves state alone. */
+        function markRead(sessionId) {
+          ctx.remote.sessionStatus
+            .mark(sessionId, { type: 'read', throughTurn: Number.MAX_SAFE_INTEGER })
+            .then((result) => {
+              if (result !== undefined && result.ok === false) {
+                console.warn('session-focus: mark read refused', sessionId, result.error);
+              }
+            })
+            .catch((error) => console.warn('session-focus: mark read failed', sessionId, error));
         }
 
         /** The main-column panel: pinned first, then sessions needing attention. */
