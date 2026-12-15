@@ -23,8 +23,9 @@ you should look at:
 Clicking a row opens that Session in the conversation view. A compact focus
 button with an attention badge also sits beside New Session, outside the
 scroll region, so the entry stays visible above the workspace area; hovering
-it shows a name tip. Each row also shows the Session's work directory on the
-right, tail-truncated so it never leaves the panel; hovering the row reveals
+it shows a name tip. Its visibility is a General Settings preference
+(Preferences group), on by default. Each row also shows the Session's work
+directory on the right, tail-truncated so it never leaves the panel; hovering the row reveals
 a bubble with the status and the full path. The sidebar entry shows
 icon+number pills for running, attention, and done counts (a single glyph on
 the collapsed rail).
@@ -50,7 +51,7 @@ stay with the built-in session list; this panel only summarizes.
 
 点击某一行会打开该会话。"新建会话"行右侧另有一个紧凑聚焦按钮（带需要
 关注计数徽标），位于滚动区之外、永远在"工作区"上方可见；悬浮显示名称
-提示。每行右侧显示会话所在工作目录（超长时保留尾部并省略），悬浮该行
+提示；其显隐可在设置→通用→偏好中配置（默认开启）。每行右侧显示会话所在工作目录（超长时保留尾部并省略），悬浮该行
 弹出气泡：首行状态、次行完整路径。侧边栏入口显示"图标+数字"药丸排
 （运行中 / 需要处理 / 已完成）；收起窄栏显示单个语义图标。
 

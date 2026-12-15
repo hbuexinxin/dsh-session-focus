@@ -12,6 +12,28 @@ window.__ModuleLoader__.load({
     const RECENT_WINDOW_MS = 30 * 60 * 1000;
     const RECENT_LIMIT = 6;
 
+    // Quick-entry visibility preference: browser-local, default on, reactive
+    // so the sidebar button and the settings switch stay in sync.
+    const PREF_KEY = 'dsh-session-focus.showQuickEntry';
+    const prefListeners = new Set();
+    let prefCache = true;
+    try {
+      const raw = localStorage.getItem(PREF_KEY);
+      if (raw !== null) prefCache = raw !== 'false';
+    } catch { /* private mode: keep the default */ }
+    function getPref() {
+      return prefCache;
+    }
+    function setPref(next) {
+      prefCache = next;
+      try { localStorage.setItem(PREF_KEY, String(next)); } catch { /* keep memory state */ }
+      for (const listener of prefListeners) listener();
+    }
+    function subscribePref(listener) {
+      prefListeners.add(listener);
+      return () => prefListeners.delete(listener);
+    }
+
     // ------------------------------------------------------------------
     // Dictionaries (the key-set source of truth is the Simplified Chinese set)
     // ------------------------------------------------------------------
@@ -25,6 +47,8 @@ window.__ModuleLoader__.load({
       'chip.unread': '未读',
       'chip.done': '已完成',
       'action.markRead': '标记已读',
+      'settings.quickEntry': '显示会话聚焦快捷入口',
+      'settings.quickEntryDesc': '在“新建会话”按钮右侧常驻显示会话聚焦快捷按钮；关闭后仅保留侧边栏列表入口。',
       'empty.pinned': '没有置顶的会话',
       'empty.attention': '没有需要关注的会话',
       'state.loading': '正在加载…',
@@ -40,6 +64,8 @@ window.__ModuleLoader__.load({
       'chip.unread': 'Unread',
       'chip.done': 'Done',
       'action.markRead': 'Mark as read',
+      'settings.quickEntry': 'Show the session focus quick entry',
+      'settings.quickEntryDesc': 'Keeps a persistent focus button beside New Session; when off, only the list entry remains.',
       'empty.pinned': 'No pinned sessions',
       'empty.attention': 'Nothing needs attention',
       'state.loading': 'Loading…',
@@ -55,6 +81,8 @@ window.__ModuleLoader__.load({
       'chip.unread': '未読',
       'chip.done': '完了',
       'action.markRead': '既読にする',
+      'settings.quickEntry': 'セッション聚焦ショートカットを表示',
+      'settings.quickEntryDesc': '「新規セッション」の右に恒久的なショートカットボタンを常に表示します。オフにするとリスト入口のみ残ります。',
       'empty.pinned': 'ピン留めのセッションはありません',
       'empty.attention': '要対応のセッションはありません',
       'state.loading': '読み込み中…',
@@ -70,6 +98,8 @@ window.__ModuleLoader__.load({
       'chip.unread': 'No leídas',
       'chip.done': 'Completada',
       'action.markRead': 'Marcar como leída',
+      'settings.quickEntry': 'Mostrar el acceso rápido de sesiones destacadas',
+      'settings.quickEntryDesc': 'Mantiene un botón de acceso persistente junto a Nueva sesión; al desactivarlo, solo queda la entrada de la lista.',
       'empty.pinned': 'No hay sesiones fijadas',
       'empty.attention': 'Ninguna sesión requiere atención',
       'state.loading': 'Cargando…',
@@ -85,6 +115,8 @@ window.__ModuleLoader__.load({
       'chip.unread': 'Non lues',
       'chip.done': 'Terminée',
       'action.markRead': 'Marquer comme lue',
+      'settings.quickEntry': 'Afficher l\'accès rapide aux sessions suivies',
+      'settings.quickEntryDesc': 'Garde un bouton d\'accès persistent à côté de Nouvelle session ; désactivé, seule l\'entrée de la liste subsiste.',
       'empty.pinned': 'Aucune session épinglée',
       'empty.attention': 'Aucune session ne nécessite une attention',
       'state.loading': 'Chargement…',
@@ -100,6 +132,8 @@ window.__ModuleLoader__.load({
       'chip.unread': 'Ungelesen',
       'chip.done': 'Abgeschlossen',
       'action.markRead': 'Als gelesen markieren',
+      'settings.quickEntry': 'Schnellzugriff für beobachtete Sitzungen anzeigen',
+      'settings.quickEntryDesc': 'Platziert eine dauerhafte Schaltfläche neben „Neue Unterhaltung“; bei Aus bleibt nur der Listeneintrag.',
       'empty.pinned': 'Keine angehefteten Sitzungen',
       'empty.attention': 'Keine Sitzung braucht Aufmerksamkeit',
       'state.loading': 'Wird geladen…',
@@ -115,6 +149,8 @@ window.__ModuleLoader__.load({
       'chip.unread': 'Не прочитано',
       'chip.done': 'Завершено',
       'action.markRead': 'Отметить прочитанным',
+      'settings.quickEntry': 'Показывать быстрый вход отслеживаемых сессий',
+      'settings.quickEntryDesc': 'Постоянная кнопка рядом с «Новый диалог»; при отключении остаётся только запись в списке.',
       'empty.pinned': 'Нет закреплённых сессий',
       'empty.attention': 'Нет сессий, требующих внимания',
       'state.loading': 'Загрузка…',
@@ -130,6 +166,8 @@ window.__ModuleLoader__.load({
       'chip.unread': 'Não lidas',
       'chip.done': 'Concluída',
       'action.markRead': 'Marcar como lida',
+      'settings.quickEntry': 'Mostrar o acesso rápido das sessões em foco',
+      'settings.quickEntryDesc': 'Mantém um botão persistente ao lado de Nova conversa; quando desativado, resta apenas a entrada da lista.',
       'empty.pinned': 'Nenhuma sessão fixada',
       'empty.attention': 'Nenhuma sessão precisa de atenção',
       'state.loading': 'Carregando…',
@@ -260,6 +298,15 @@ window.__ModuleLoader__.load({
       '.dsf-quick::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:0;z-index:40;padding:4px 8px;border-radius:6px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary);font-size:11px;line-height:1.4;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s;}',
       '.dsf-quick:hover::after,.dsf-quick:focus-visible::after{opacity:1;}',
       '.dsf-quick-badge{position:absolute;top:-3px;right:-3px;min-width:14px;padding:1px 3px;border-radius:999px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base);font-size:9px;line-height:1.2;text-align:center;}',
+      '.dsf-setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 4px;}',
+      '.dsf-setting-copy{min-width:0;}',
+      '.dsf-setting-title{font-size:13px;color:var(--dsw-alias-label-primary);}',
+      '.dsf-setting-desc{font-size:11px;color:var(--dsw-alias-label-secondary);margin-top:2px;}',
+      '.dsf-switch{flex:none;position:relative;width:34px;height:20px;border:0;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-label-secondary) 30%,transparent);cursor:pointer;transition:background .12s;}',
+      '.dsf-switch-on{background:var(--dsw-alias-brand-primary);}',
+      '.dsf-switch-knob{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:999px;background:var(--dsw-alias-bg-base);transition:transform .12s;}',
+      '.dsf-switch-on .dsf-switch-knob{transform:translateX(14px);}',
+      '.dsf-switch:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}',
       '.dsf-spill{display:flex;align-items:center;gap:3px;padding:2px 6px;border-radius:999px;border:1px solid transparent;font-size:10px;line-height:1.4;}',
       '.dsf-spill svg{width:10px;height:10px;display:block;}',
       '.dsf-spill-running{color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 40%,transparent);}',
@@ -434,10 +481,13 @@ window.__ModuleLoader__.load({
          */
         function FocusQuickButton({ wide, children, useWorkspaces, useSessions, useSessionStatus }) {
           const t = ctx.locale.bind(NS);
-          if (!wide) return h(React.Fragment, null, children);
+          const shown = React.useSyncExternalStore(subscribePref, getPref, getPref);
+          // All hooks run unconditionally: an early return before them would
+          // change the hook count between renders and crash the layer.
           const workspaces = useWorkspaces(snapshot => snapshot);
           const sessions = useSessions(snapshot => snapshot);
           const status = useSessionStatus(snapshot => snapshot);
+          if (!wide || !shown) return h(React.Fragment, null, children);
           const counts = computeFocus(workspaces, sessions, status).counts;
           const flagged = counts.running + counts.attention;
           return h(React.Fragment, null,
@@ -454,6 +504,24 @@ window.__ModuleLoader__.load({
                 h('circle', { cx: 27, cy: 18, r: 4.5, fill: '#E0A33E' })),
               flagged > 0 ? h('span', { className: 'dsf-quick-badge' }, flagged > 99 ? '99+' : String(flagged)) : null,
             ),
+          );
+        }
+
+        /** General Settings row: the quick-entry visibility switch. */
+        function QuickEntrySetting() {
+          const t = ctx.locale.bind(NS);
+          const shown = React.useSyncExternalStore(subscribePref, getPref, getPref);
+          return h('div', { className: 'dsf-setting-row' },
+            h('div', { className: 'dsf-setting-copy' },
+              h('div', { className: 'dsf-setting-title' }, t('settings.quickEntry')),
+              h('div', { className: 'dsf-setting-desc' }, t('settings.quickEntryDesc')),
+            ),
+            h('button', {
+              type: 'button', role: 'switch', 'aria-checked': shown ? 'true' : 'false',
+              'aria-label': t('settings.quickEntry'),
+              className: 'dsf-switch' + (shown ? ' dsf-switch-on' : ''),
+              onClick: () => setPref(!shown),
+            }, h('span', { className: 'dsf-switch-knob' })),
           );
         }
 
@@ -556,6 +624,11 @@ window.__ModuleLoader__.load({
         ctx.slots.inject('sidebar.session.action', () => ctx.slots.register({
           name: 'sidebar.session.action', id: PANEL_ID, order: 10,
         }, FocusQuickButton));
+
+        ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+          name: 'settings.general.item', id: 'session-focus-quick', order: 20,
+          label: () => ctx.locale.bind(NS)('settings.quickEntry'),
+        }, QuickEntrySetting));
 
         ctx.slots.inject('main', () => ctx.slots.register({
           name: 'main', key: PANEL_ID, locale: NS,
