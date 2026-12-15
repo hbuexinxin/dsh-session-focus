@@ -19,6 +19,9 @@
     "docs",
     "icon.svg"
   ],
+  "dependencies": {
+    "zod": "^4.6.6"
+  },
   "engines": {
     "dsh": "^0.3.0-rc.1"
   },

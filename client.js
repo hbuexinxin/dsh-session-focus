@@ -27,6 +27,117 @@ window.__ModuleLoader__.load({
       return t(n === 1 ? `${base}.one` : `${base}.other`, { n });
     }
 
+    // ------------------------------------------------------------------
+    // Mini Markdown renderer for the excerpt bubble: the preview renders
+    // like conversation prose (headings, lists, fences, inline marks)
+    // without loading any Harness client package.
+    // ------------------------------------------------------------------
+    const INLINE_RE = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g;
+
+    function inlineNodes(text, keyBase) {
+      const nodes = [];
+      let last = 0;
+      let i = 0;
+      let m;
+      INLINE_RE.lastIndex = 0;
+      while ((m = INLINE_RE.exec(text)) !== null) {
+        if (m.index > last) nodes.push(h('span', { key: `${keyBase}-t${i++}` }, text.slice(last, m.index)));
+        const tok = m[0];
+        if (tok.startsWith('**')) nodes.push(h('strong', { key: `${keyBase}-b${i++}` }, tok.slice(2, -2)));
+        else if (tok.startsWith('`')) nodes.push(h('code', { key: `${keyBase}-c${i++}`, className: 'dsf-md-inline' }, tok.slice(1, -1)));
+        else nodes.push(h('em', { key: `${keyBase}-i${i++}` }, tok.slice(1, -1)));
+        last = INLINE_RE.lastIndex;
+      }
+      if (last < text.length) nodes.push(h('span', { key: `${keyBase}-t${i++}` }, text.slice(last)));
+      return nodes;
+    }
+
+    function splitRow(line) {
+      let s = line.trim();
+      if (s.startsWith('|')) s = s.slice(1);
+      if (s.endsWith('|')) s = s.slice(0, -1);
+      return s.split('|').map((cell) => cell.trim());
+    }
+
+    /** A Markdown separator row: only pipes, dashes, colons, spaces. */
+    function isTableSep(line) {
+      return line !== undefined && line.includes('-') && /^[\s|:-]+$/.test(line);
+    }
+
+    function markdownNodes(text) {
+      const lines = String(text).split('\n');
+      const out = [];
+      let i = 0;
+      let key = 0;
+      while (i < lines.length) {
+        const line = lines[i];
+        if (/^```/.test(line)) {
+          const buf = [];
+          i++;
+          while (i < lines.length && !/^```/.test(lines[i])) { buf.push(lines[i]); i++; }
+          i++;
+          out.push(h('pre', { key: `k${key++}`, className: 'dsf-md-pre' }, buf.join('\n')));
+          continue;
+        }
+        const heading = /^(#{1,4})\s+(.*)$/.exec(line);
+        if (heading) {
+          out.push(h('div', { key: `k${key++}`, className: 'dsf-md-h' }, inlineNodes(heading[2], `h${key}`)));
+          i++;
+          continue;
+        }
+        const bullet = /^\s*[-*]\s+(.*)$/.exec(line);
+        if (line.includes('|') && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+          const headerCells = splitRow(line);
+          i += 2;
+          const rows = [];
+          while (i < lines.length && lines[i].includes('|') && lines[i].trim() !== '') {
+            rows.push(splitRow(lines[i]));
+            i++;
+          }
+          out.push(h('div', { key: `k${key++}`, className: 'dsf-md-tablewrap' },
+            h('table', { className: 'dsf-md-table' },
+              h('thead', null, h('tr', null,
+                headerCells.map((cell, ci) => h('th', { key: `th${ci}` }, inlineNodes(cell, `th${ci}`))))),
+              h('tbody', null, rows.map((row, ri) => h('tr', { key: `tr${ri}` },
+                row.map((cell, ci) => h('td', { key: `td${ri}-${ci}` }, inlineNodes(cell, `td${ri}-${ci}`)))))),
+            ),
+          ));
+          continue;
+        }
+        if (bullet) {
+          while (i < lines.length) {
+            const b = /^\s*[-*]\s+(.*)$/.exec(lines[i]);
+            if (!b) break;
+            out.push(h('div', { key: `k${key++}`, className: 'dsf-md-li' },
+              h('span', { className: 'dsf-md-dot', 'aria-hidden': true }, '•'),
+              inlineNodes(b[1], `l${key}`)));
+            i++;
+          }
+          continue;
+        }
+        const ordered = /^\s*(\d+)[.)]\s+(.*)$/.exec(line);
+        if (ordered) {
+          while (i < lines.length) {
+            const o = /^\s*(\d+)[.)]\s+(.*)$/.exec(lines[i]);
+            if (!o) break;
+            out.push(h('div', { key: `k${key++}`, className: 'dsf-md-li' },
+              h('span', { className: 'dsf-md-dot', 'aria-hidden': true }, `${o[1]}.`),
+              inlineNodes(o[2], `o${key}`)));
+            i++;
+          }
+          continue;
+        }
+        if (line.trim() === '') {
+          out.push(h('div', { key: `k${key++}`, className: 'dsf-md-gap' }));
+          i++;
+          continue;
+        }
+        out.push(h('div', { key: `k${key++}`, className: 'dsf-md-p' }, inlineNodes(line, `p${key}`)));
+        i++;
+      }
+      return out;
+    }
+
     // Quick-entry visibility preference: browser-local, default on, reactive
     // so the sidebar button and the settings switch stay in sync.
     const PREF_KEY = 'dsh-session-focus.showQuickEntry';
@@ -71,6 +182,10 @@ window.__ModuleLoader__.load({
       'time.ago.hours.other': '{n} 小时前',
       'time.ago.minutes.one': '{n} 分钟前',
       'time.ago.minutes.other': '{n} 分钟前',
+      'excerpt.empty': '暂无生成内容',
+      'excerpt.hint': '生成内容在每次提交后更新',
+      'excerpt.scroll': '滚动查看全部',
+      'excerpt.clipped': '… 更早的内容已省略',
       'empty.pinned': '没有置顶的会话',
       'empty.attention': '没有需要关注的会话',
       'state.loading': '正在加载…',
@@ -95,6 +210,10 @@ window.__ModuleLoader__.load({
       'time.ago.hours.other': '{n} hours ago',
       'time.ago.minutes.one': '{n} minute ago',
       'time.ago.minutes.other': '{n} minutes ago',
+      'excerpt.empty': 'No generated content yet',
+      'excerpt.hint': 'Content refreshes after each committed turn',
+      'excerpt.scroll': 'Scroll to see all',
+      'excerpt.clipped': '… Earlier content omitted',
       'empty.pinned': 'No pinned sessions',
       'empty.attention': 'Nothing needs attention',
       'state.loading': 'Loading…',
@@ -119,6 +238,10 @@ window.__ModuleLoader__.load({
       'time.ago.hours.other': '{n} 時間前',
       'time.ago.minutes.one': '{n} 分前',
       'time.ago.minutes.other': '{n} 分前',
+      'excerpt.empty': '生成コンテンツはまだありません',
+      'excerpt.hint': 'コンテンツは各コミット後に更新されます',
+      'excerpt.scroll': 'スクロールしてすべて表示',
+      'excerpt.clipped': '… 以前の内容は省略されました',
       'empty.pinned': 'ピン留めのセッションはありません',
       'empty.attention': '要対応のセッションはありません',
       'state.loading': '読み込み中…',
@@ -143,6 +266,10 @@ window.__ModuleLoader__.load({
       'time.ago.hours.other': 'hace {n} horas',
       'time.ago.minutes.one': 'hace {n} minuto',
       'time.ago.minutes.other': 'hace {n} minutos',
+      'excerpt.empty': 'Aún no hay contenido generado',
+      'excerpt.hint': 'El contenido se actualiza tras cada turno confirmado',
+      'excerpt.scroll': 'Desplázate para ver todo',
+      'excerpt.clipped': '… Se omitió el contenido anterior',
       'empty.pinned': 'No hay sesiones fijadas',
       'empty.attention': 'Ninguna sesión requiere atención',
       'state.loading': 'Cargando…',
@@ -167,6 +294,10 @@ window.__ModuleLoader__.load({
       'time.ago.hours.other': 'il y a {n} heures',
       'time.ago.minutes.one': 'il y a {n} minute',
       'time.ago.minutes.other': 'il y a {n} minutes',
+      'excerpt.empty': 'Aucun contenu généré pour l\'instant',
+      'excerpt.hint': 'Le contenu s\'actualise après chaque tour confirmé',
+      'excerpt.scroll': 'Faites défiler pour tout voir',
+      'excerpt.clipped': '… Le contenu précédent est omis',
       'empty.pinned': 'Aucune session épinglée',
       'empty.attention': 'Aucune session ne nécessite une attention',
       'state.loading': 'Chargement…',
@@ -191,6 +322,10 @@ window.__ModuleLoader__.load({
       'time.ago.hours.other': 'vor {n} Stunden',
       'time.ago.minutes.one': 'vor {n} Minute',
       'time.ago.minutes.other': 'vor {n} Minuten',
+      'excerpt.empty': 'Noch keine generierten Inhalte',
+      'excerpt.hint': 'Inhalte werden nach jedem bestätigten Durchgang aktualisiert',
+      'excerpt.scroll': 'Zum Anzeigen aller Inhalte scrollen',
+      'excerpt.clipped': '… Frühere Inhalte wurden ausgelassen',
       'empty.pinned': 'Keine angehefteten Sitzungen',
       'empty.attention': 'Keine Sitzung braucht Aufmerksamkeit',
       'state.loading': 'Wird geladen…',
@@ -215,6 +350,10 @@ window.__ModuleLoader__.load({
       'time.ago.hours.other': '{n} ч. назад',
       'time.ago.minutes.one': '{n} мин назад',
       'time.ago.minutes.other': '{n} мин назад',
+      'excerpt.empty': 'Пока нет сгенерированного содержимого',
+      'excerpt.hint': 'Содержимое обновляется после каждого подтверждённого хода',
+      'excerpt.scroll': 'Прокрутите, чтобы увидеть всё',
+      'excerpt.clipped': '… Предыдущее содержимое опущено',
       'empty.pinned': 'Нет закреплённых сессий',
       'empty.attention': 'Нет сессий, требующих внимания',
       'state.loading': 'Загрузка…',
@@ -239,6 +378,10 @@ window.__ModuleLoader__.load({
       'time.ago.hours.other': 'há {n} horas',
       'time.ago.minutes.one': 'há {n} minuto',
       'time.ago.minutes.other': 'há {n} minutos',
+      'excerpt.empty': 'Ainda não há conteúdo gerado',
+      'excerpt.hint': 'O conteúdo atualiza após cada turno confirmado',
+      'excerpt.scroll': 'Role para ver tudo',
+      'excerpt.clipped': '… Conteúdo anterior omitido',
       'empty.pinned': 'Nenhuma sessão fixada',
       'empty.attention': 'Nenhuma sessão precisa de atenção',
       'state.loading': 'Carregando…',
@@ -385,9 +528,35 @@ window.__ModuleLoader__.load({
       '.dsf-spill-pending{color:var(--dsw-alias-state-warn-primary);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 12%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 40%,transparent);}',
       '.dsf-spill-done{color:var(--dsw-alias-label-secondary);background:color-mix(in srgb,var(--dsw-alias-label-secondary) 12%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-label-secondary) 30%,transparent);}',
       '.dsf-empty{font-size:12px;color:var(--dsw-alias-label-secondary);padding:4px 8px;}',
-      '.dsf-tip{position:fixed;z-index:60;max-width:min(420px,calc(100vw - 32px));max-height:35vh;overflow:hidden;padding:8px 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary);font-size:12px;line-height:1.5;white-space:normal;overflow-wrap:anywhere;pointer-events:none;}',
+      '.dsf-tip{position:fixed;z-index:60;max-width:min(420px,calc(100vw - 32px));max-height:35vh;overflow:hidden;padding:8px 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary);font-size:12px;line-height:1.5;white-space:normal;pointer-events:none;}',
       '.dsf-tip-status{font-weight:600;}',
-      '.dsf-tip-path{color:var(--dsw-alias-label-secondary);margin-top:2px;}',
+      '.dsf-tip-path{color:var(--dsw-alias-label-secondary);margin-top:2px;overflow-wrap:break-word;}',
+      '.dsf-tip-body{position:relative;margin-top:4px;}',
+      // The excerpt bubble stays pointer-transparent so it never blocks the
+      // list rows beneath it. Its title, scroll hint, and update hint stay
+      // pinned while the body takes the remaining height and scrolls (wheel
+      // events over the hovered title are routed into the body in JS).
+      '.dsf-tip-excerpt{max-width:min(680px,calc(100vw - 32px));display:flex;flex-direction:column;box-sizing:border-box;overflow:hidden;}',
+      '.dsf-tip-excerpt .dsf-tip-status,.dsf-tip-excerpt .dsf-tip-path,.dsf-tip-excerpt .dsf-tip-note{flex:none;}',
+      '.dsf-tip-excerpt .dsf-tip-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dsw-alias-label-secondary) 40%,transparent) transparent;}',
+      '.dsf-tip-excerpt .dsf-tip-body::-webkit-scrollbar{width:6px;}',
+      '.dsf-tip-excerpt .dsf-tip-body::-webkit-scrollbar-track{background:transparent;}',
+      '.dsf-tip-excerpt .dsf-tip-body::-webkit-scrollbar-thumb{border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-label-secondary) 35%,transparent);}',
+      '.dsf-tip-note{font-size:11px;color:var(--dsw-alias-label-secondary);margin-top:2px;}',
+      '.dsf-tip-hint{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;}',
+      '.dsf-tip-scroll{color:var(--dsw-alias-label-secondary);}',
+      '.dsf-md{font-size:13px;line-height:1.6;color:var(--dsw-alias-label-primary);}',
+      '.dsf-md-p{margin:2px 0;}',
+      '.dsf-md-h{font-weight:600;margin:4px 0 2px;}',
+      '.dsf-md-li{display:block;margin:2px 0;padding-left:14px;position:relative;}',
+      '.dsf-md-dot{position:absolute;left:0;color:var(--dsw-alias-label-secondary);}',
+      '.dsf-md-gap{height:4px;}',
+      '.dsf-md-pre{margin:4px 0;padding:6px 8px;border-radius:6px;background:color-mix(in srgb,var(--dsw-alias-label-secondary) 10%,transparent);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;white-space:pre-wrap;overflow-wrap:break-word;}',
+      '.dsf-md-inline{padding:1px 4px;border-radius:4px;background:color-mix(in srgb,var(--dsw-alias-label-secondary) 14%,transparent);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;overflow-wrap:break-word;}',
+      '.dsf-md-tablewrap{overflow-x:auto;max-width:100%;}',
+      '.dsf-md-table{border-collapse:collapse;margin:4px 0;font-size:12.5px;max-width:100%;}',
+      '.dsf-md-table th,.dsf-md-table td{padding:4px 8px;border:1px solid var(--dsw-alias-border-l1);text-align:left;vertical-align:top;overflow-wrap:break-word;}',
+      '.dsf-md-table th{font-weight:600;color:var(--dsw-alias-label-secondary);background:color-mix(in srgb,var(--dsw-alias-label-secondary) 8%,transparent);}',
     ].join('\n');
 
     // ------------------------------------------------------------------
@@ -499,7 +668,7 @@ window.__ModuleLoader__.load({
          *  Unread capsules are buttons marking the Session read in place
          *  (no navigation); the rest of the row still opens the Session.
          *  `ago` renders a coarse "how long ago" label ahead of the capsule. */
-        function SessionRow({ item, t, onOpen, rowProps, ago }) {
+        function SessionRow({ item, t, onOpen, rowProps, ago, titleProps, pathProps }) {
           const st = statusOf(item, t);
           const dir = item.dir || '';
           // Keep the tail of long paths readable; the hover bubble carries the full path.
@@ -531,8 +700,8 @@ window.__ModuleLoader__.load({
               type: 'button', className: 'dsf-row-main',
               onClick: () => onOpen(item.id),
             },
-              h('span', { className: 'dsf-title' }, item.row.displayTitle),
-              dir ? h('span', { className: 'dsf-path' }, shortDir) : null,
+              h('span', { className: 'dsf-title', ...(titleProps || {}) }, item.row.displayTitle),
+              dir ? h('span', { className: 'dsf-path', ...(pathProps || {}) }, shortDir) : null,
             ),
           );
         }
@@ -626,16 +795,98 @@ window.__ModuleLoader__.load({
         function FocusPanel(props) {
           const t = props.t || ((key) => key);
           const [tip, setTip] = React.useState(null);
+          const tipTimer = React.useRef(0);
+          const tipBodyRef = React.useRef(null);
+          const [overflowing, setOverflowing] = React.useState(false);
           const Portal = typeof props.useDocumentPortal === 'function' ? props.useDocumentPortal() : null;
-          const showTip = (dir, label, rect) => {
-            if (dir || label) setTip({ dir, label, top: rect.top, bottom: rect.bottom, right: rect.right });
+          const clearTipTimer = () => {
+            if (tipTimer.current) window.clearTimeout(tipTimer.current);
+            tipTimer.current = 0;
           };
-          const hideTip = () => setTip(null);
+          // Each newly shown preview starts at the top of the answer and
+          // measures whether the body overflows, so the footer can offer
+          // scrolling only when there is more to read.
+          React.useEffect(() => {
+            const el = tipBodyRef.current;
+            if (!tip || tip.mode !== 'excerpt' || !el) {
+              setOverflowing(false);
+              return undefined;
+            }
+            el.scrollTop = 0;
+            const check = () => setOverflowing(el.scrollHeight > el.clientHeight + 1);
+            check();
+            if (typeof ResizeObserver === 'function') {
+              const observer = new ResizeObserver(check);
+              observer.observe(el);
+              return () => observer.disconnect();
+            }
+            return undefined;
+          }, [tip]);
+          // The bubble is pointer-transparent (clicks and hover go to the list
+          // underneath), so wheel scrolling over the hovered title is routed
+          // into the preview body here. Leaving the title closes the bubble,
+          // after which the wheel scrolls the list as usual.
+          React.useEffect(() => {
+            if (!tip || tip.mode !== 'excerpt') return undefined;
+            const onWheel = (event) => {
+              if (event.ctrlKey) return;
+              const el = tipBodyRef.current;
+              if (!el || el.scrollHeight <= el.clientHeight + 1) return;
+              const { clientX: x, clientY: y } = event;
+              if (x < tip.left || x > tip.right || y < tip.top || y > tip.bottom) return;
+              let delta = event.deltaY;
+              if (event.deltaMode === 1) delta *= 16;
+              else if (event.deltaMode === 2) delta *= el.clientHeight;
+              if (!delta) return;
+              event.preventDefault();
+              el.scrollTop += delta;
+            };
+            window.addEventListener('wheel', onWheel, { passive: false, capture: true });
+            return () => window.removeEventListener('wheel', onWheel, { capture: true });
+          }, [tip]);
+          const showTip = (mode, payload, rect) => {
+            clearTipTimer();
+            setTip(Object.assign({
+              mode, top: rect.top, bottom: rect.bottom, right: rect.right,
+            }, payload));
+          };
+          const hideTip = () => {
+            clearTipTimer();
+            setTip(null);
+          };
           const rowProps = (dir, label) => ({
-            onMouseEnter: (event) => showTip(dir, label, event.currentTarget.getBoundingClientRect()),
-            onMouseLeave: hideTip,
-            onFocus: (event) => showTip(dir, label, event.currentTarget.getBoundingClientRect()),
+            onFocus: (event) => showTip('status', { dir, label }, event.currentTarget.getBoundingClientRect()),
             onBlur: hideTip,
+          });
+          // The status/full-path bubble belongs to the path text only; the row
+          // container must not open it, or title hover would flash it first.
+          const pathProps = (dir, label) => ({
+            onMouseEnter: (event) => {
+              if (dir) showTip('status', { dir, label }, event.currentTarget.getBoundingClientRect());
+            },
+            onMouseLeave: hideTip,
+          });
+          // Title hover previews the projected latest-output excerpt after a
+          // short delay; path and row keep the status/full-path bubble.
+          const titleProps = (sessionsSnapshot) => (item) => ({
+            onMouseEnter: (event) => {
+              const rect = event.currentTarget.getBoundingClientRect();
+              clearTipTimer();
+              tipTimer.current = window.setTimeout(() => {
+                const shot = sessionsSnapshot.projectionsBySession?.[item.id];
+                const excerpt = shot && shot.values && shot.values['sessionFocus.excerpt'];
+                setTip({
+                  mode: 'excerpt',
+                  title: item.row.displayTitle,
+                  text: (excerpt && excerpt.text) || '',
+                  clipped: Boolean(excerpt && excerpt.clipped),
+                  top: rect.top, bottom: rect.bottom, right: rect.right, left: rect.left,
+                });
+              }, 250);
+            },
+            // Leaving the title closes the preview immediately so rows
+            // beneath the bubble are reachable without waiting.
+            onMouseLeave: hideTip,
           });
           const workspaces = props.useWorkspaces(snapshot => snapshot);
           const sessions = props.useSessions(snapshot => snapshot);
@@ -649,22 +900,49 @@ window.__ModuleLoader__.load({
           const { pinned, attention, recent } = computeFocus(workspaces, sessions, status);
           const loading = workspaces.state === 'loading' || workspaces.phase === 'pending';
           const busyText = loading ? t('state.loading') : '';
+          const titlePropsFor = titleProps(sessions);
           const vw = typeof window !== 'undefined' ? window.innerWidth : 1200;
           const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
-          const above = tip !== null && tip.top > 120;
+          const tipGap = 6;
+          let tipStyle = null;
+          if (tip !== null) {
+            if (tip.mode === 'excerpt') {
+              // Use the roomier side of the title; the body scrolls inside the
+              // available height instead of being cut off by a fixed line cap.
+              // Left-aligned with the title text: the bubble grows rightwards
+              // and never covers the sidebar entry it belongs to.
+              const margin = 12;
+              const spaceAbove = Math.max(0, tip.top - tipGap - margin);
+              const spaceBelow = Math.max(0, vh - tip.bottom - tipGap - margin);
+              const above = spaceAbove >= spaceBelow;
+              const room = Math.max(96, Math.min(Math.max(spaceAbove, spaceBelow), 620));
+              const left = Math.max(16, Math.min(tip.left, vw - 200));
+              const maxWidth = Math.max(160, Math.min(680, vw - left - 16));
+              tipStyle = above
+                ? { left, maxWidth, bottom: vh - tip.top + tipGap, maxHeight: room }
+                : { left, maxWidth, top: tip.bottom + tipGap, maxHeight: room };
+            } else {
+              // The path bubble stays right-anchored at the path's right edge.
+              const above = tip.top > 120;
+              const right = Math.max(16, vw - tip.right);
+              tipStyle = above
+                ? { right, bottom: vh - tip.top + tipGap }
+                : { right, top: tip.bottom + tipGap };
+            }
+          }
           return h('div', { className: 'dsf-panel' },
             h('div', { className: 'dsf-header' }, t('panel.label')),
             h(Section, {
               title: t('section.pinned'), count: pinned.length,
               text: pinned.length === 0 && busyText !== '' ? busyText : t('empty.pinned'),
             },
-              pinned.map(item => h(SessionRow, { key: item.id, item, t, onOpen: openSession, rowProps: rowProps(item.dir, statusOf(item, t).label) })),
+              pinned.map(item => h(SessionRow, { key: item.id, item, t, onOpen: openSession, titleProps: titlePropsFor(item), rowProps: rowProps(item.dir, statusOf(item, t).label), pathProps: pathProps(item.dir, statusOf(item, t).label) })),
             ),
             h(Section, {
               title: t('section.attention'), count: attention.length,
               text: attention.length === 0 && busyText !== '' ? busyText : t('empty.attention'),
             },
-              attention.map(item => h(SessionRow, { key: item.id, item, t, onOpen: openSession, rowProps: rowProps(item.dir, statusOf(item, t).label) })),
+              attention.map(item => h(SessionRow, { key: item.id, item, t, onOpen: openSession, titleProps: titlePropsFor(item), rowProps: rowProps(item.dir, statusOf(item, t).label), pathProps: pathProps(item.dir, statusOf(item, t).label) })),
             ),
             recent.length > 0 ? h(Section, {
               title: t('section.recent'), count: recent.length, emptyText: '',
@@ -672,18 +950,26 @@ window.__ModuleLoader__.load({
               recent.map(item => h(SessionRow, {
                 key: item.id, item, t, onOpen: openSession,
                 ago: agoLabel(Date.now() - (item.row.updatedAt || 0), t),
+                titleProps: titlePropsFor(item),
                 rowProps: rowProps(item.dir, statusOf(item, t).label),
+                pathProps: pathProps(item.dir, statusOf(item, t).label),
               })),
             ) : null,
-            tip !== null && Portal !== null ? h(Portal, null, h('div', {
-              className: 'dsf-tip', role: 'tooltip',
-              // Right-anchored so the shrink-to-fit width measures from the
-              // viewport's left edge, never collapsing against a near-edge `left`.
-              style: {
-                right: Math.max(16, vw - tip.right),
-                ...(above ? { bottom: vh - tip.top + 6 } : { top: tip.bottom + 6 }),
-              },
-            }, h(React.Fragment, null,
+            tip !== null && Portal !== null && tipStyle !== null ? h(Portal, null, h('div', {
+              className: tip.mode === 'excerpt' ? 'dsf-tip dsf-tip-excerpt' : 'dsf-tip',
+              role: 'tooltip',
+              // The excerpt is left-anchored; the status/path bubble is right-anchored.
+              style: tipStyle,
+            }, tip.mode === 'excerpt' ? h(React.Fragment, null,
+              h('div', { className: 'dsf-tip-status' }, tip.title),
+              tip.clipped ? h('div', { className: 'dsf-tip-note' }, t('excerpt.clipped')) : null,
+              h('div', { ref: tipBodyRef, className: 'dsf-tip-body dsf-md' },
+                tip.text ? markdownNodes(tip.text) : t('excerpt.empty')),
+              h('div', { className: 'dsf-tip-path dsf-tip-hint' },
+                overflowing ? h('span', { className: 'dsf-tip-scroll' }, t('excerpt.scroll')) : null,
+                h('span', null, t('excerpt.hint')),
+              ),
+            ) : h(React.Fragment, null,
               tip.label ? h('div', { className: 'dsf-tip-status' }, tip.label) : null,
               tip.dir ? h('div', { className: 'dsf-tip-path' }, tip.dir) : null,
             ))) : null,

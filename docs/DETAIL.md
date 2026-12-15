@@ -26,8 +26,20 @@ button with an attention badge also sits beside New Session, outside the
 scroll region, so the entry stays visible above the workspace area; hovering
 it shows a name tip. Its visibility is a General Settings preference
 (Preferences group), on by default. Each row also shows the Session's work
-directory on the right, tail-truncated so it never leaves the panel; hovering the row reveals
-a bubble with the status and the full path. The sidebar entry shows
+directory on the right, tail-truncated so it never leaves the panel; hovering
+the row reveals a bubble with the status and the full path, while hovering
+the row title previews the Session's latest returned output: the Host
+projection `sessionFocus.excerpt` keeps the most recent assistant message
+(up to 8000 characters; a longer answer keeps its tail from a line boundary
+and is marked as clipped) and the bubble shows it after a short delay,
+rendered as Markdown, left-aligned with the title text and opening to the
+right on the roomier side of the title. Title and hints stay pinned while
+the body scrolls (wheel over the hovered title) whenever the answer is taller
+than the room available, so the ending is never cut off or faded out. The
+bubble is pointer-transparent: leaving the title closes it at once, and the
+rows beneath stay hoverable and clickable even while it is shown. Committed
+turns refresh it, in-turn streaming tokens stay invisible for Sessions that
+are not open. The sidebar entry shows
 icon+number pills for running, attention, and done counts (a single glyph on
 the collapsed rail).
 
@@ -53,7 +65,13 @@ stay with the built-in session list; this panel only summarizes.
 
 点击某一行会打开该会话。"新建会话"行右侧另有一个紧凑聚焦按钮（带需要
 关注计数徽标），位于滚动区之外、永远在"工作区"上方可见；悬浮显示名称
-提示；其显隐可在设置→通用→偏好中配置（默认开启）。每行右侧显示会话所在工作目录（超长时保留尾部并省略），悬浮该行
+提示；其显隐可在设置→通用→偏好中配置（默认开启）。悬浮在任务标题文字上
+则延迟预览最近返回输出：Host 投影 `sessionFocus.excerpt` 保留最近一条
+assistant 消息（最多 8000 字符；超出时从行边界截取尾部并标注已省略更早内容），
+按 Markdown 渲染，左对齐于标题文字并向右展开，落在标题上方或下方空间较大的一侧；标题与提示固定，正文
+超出可用高度时可在指针停留于标题上时用滚轮滚动查看，结尾不再被截断或渐隐。
+气泡鼠标穿透：移开标题立即收起，显示期间气泡下方的列表行仍可直接悬浮与点击；
+提交后刷新，轮内流式 token 对未打开的会话不可见。每行右侧显示会话所在工作目录（超长时保留尾部并省略），悬浮该行
 弹出气泡：首行状态、次行完整路径。侧边栏入口显示"图标+数字"药丸排
 （运行中 / 需要处理 / 已完成）；收起窄栏显示单个语义图标。
 
