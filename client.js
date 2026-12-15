@@ -212,7 +212,13 @@ window.__ModuleLoader__.load({
       '.dsf-section-title{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary);padding:4px 8px;}',
       '.dsf-section-count{font-weight:400;}',
       '.dsf-row{display:flex;align-items:center;gap:8px;width:100%;padding:7px 8px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;text-align:left;cursor:pointer;}',
-      '.dsf-row:hover{background:var(--dsw-alias-bg-layer-2);}',
+      '.dsf-row:hover{background:var(--dsw-alias-bg-layer-2);box-shadow:inset 0 0 0 1px var(--dsw-alias-border-l1);}',
+      '.dsf-row:hover .dsf-path{color:var(--dsw-alias-label-primary);}',
+      '.dsf-row:hover .dsf-state-running{background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 20%,transparent);}',
+      '.dsf-row:hover .dsf-state-pending{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 20%,transparent);}',
+      '.dsf-row:hover .dsf-state-unread{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 20%,transparent);}',
+      '.dsf-row:hover .dsf-state-failed{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 20%,transparent);}',
+      '.dsf-row:hover .dsf-state-done{background:color-mix(in srgb,var(--dsw-alias-label-secondary) 20%,transparent);}',
       '.dsf-row:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px;}',
       '.dsf-ico{flex:0 0 18px;display:flex;align-items:center;justify-content:center;}',
       '.dsf-ico svg{width:14px;height:14px;display:block;}',
@@ -329,7 +335,8 @@ window.__ModuleLoader__.load({
             );
           }
           const pill = (kind, icon, num, label) => (num === 0 ? null : h('span', {
-            className: 'dsf-spill dsf-spill-' + kind, role: 'img', 'aria-label': `${label} ${num}`,
+            className: 'dsf-spill dsf-spill-' + kind, role: 'img',
+            'aria-label': `${label} ${num}`, title: `${label} ${num}`,
           },
             h('svg', { viewBox: '0 0 24 24', width: 10, height: 10, 'aria-hidden': true }, ICONS[icon]),
             h('span', null, String(num)),
