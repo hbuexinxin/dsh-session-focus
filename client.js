@@ -9,8 +9,23 @@ window.__ModuleLoader__.load({
     // Sessions finish silently otherwise: keep recently answered ones visible
     // so the user can find their way back. Window and cap are constants here;
     // promoting them to a Config row needs host→client plumbing (a follow-up).
-    const RECENT_WINDOW_MS = 30 * 60 * 1000;
-    const RECENT_LIMIT = 6;
+    const RECENT_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const HOUR_MS = 60 * 60 * 1000;
+    const MINUTE_MS = 60 * 1000;
+
+    /** Coarse "how long ago" label: days, then hours, then minutes, then "<1 minute". */
+    function agoLabel(elapsed, t) {
+      if (elapsed >= DAY_MS) return agoT(t, 'time.ago.days', Math.floor(elapsed / DAY_MS));
+      if (elapsed >= HOUR_MS) return agoT(t, 'time.ago.hours', Math.floor(elapsed / HOUR_MS));
+      if (elapsed >= MINUTE_MS) return agoT(t, 'time.ago.minutes', Math.floor(elapsed / MINUTE_MS));
+      return t('time.ago.lessThanMinute');
+    }
+
+    /** The locale `t` reads plain keys only: pick the plural key in JS. */
+    function agoT(t, base, n) {
+      return t(n === 1 ? `${base}.one` : `${base}.other`, { n });
+    }
 
     // Quick-entry visibility preference: browser-local, default on, reactive
     // so the sidebar button and the settings switch stay in sync.
@@ -49,6 +64,13 @@ window.__ModuleLoader__.load({
       'action.markRead': '标记已读',
       'settings.quickEntry': '显示会话聚焦快捷入口',
       'settings.quickEntryDesc': '在“新建会话”按钮右侧常驻显示会话聚焦快捷按钮；关闭后仅保留侧边栏列表入口。',
+      'time.ago.lessThanMinute': '不足 1 分钟',
+      'time.ago.days.one': '{n} 天前',
+      'time.ago.days.other': '{n} 天前',
+      'time.ago.hours.one': '{n} 小时前',
+      'time.ago.hours.other': '{n} 小时前',
+      'time.ago.minutes.one': '{n} 分钟前',
+      'time.ago.minutes.other': '{n} 分钟前',
       'empty.pinned': '没有置顶的会话',
       'empty.attention': '没有需要关注的会话',
       'state.loading': '正在加载…',
@@ -66,6 +88,13 @@ window.__ModuleLoader__.load({
       'action.markRead': 'Mark as read',
       'settings.quickEntry': 'Show the session focus quick entry',
       'settings.quickEntryDesc': 'Keeps a persistent focus button beside New Session; when off, only the list entry remains.',
+      'time.ago.lessThanMinute': 'less than 1 minute ago',
+      'time.ago.days.one': '{n} day ago',
+      'time.ago.days.other': '{n} days ago',
+      'time.ago.hours.one': '{n} hour ago',
+      'time.ago.hours.other': '{n} hours ago',
+      'time.ago.minutes.one': '{n} minute ago',
+      'time.ago.minutes.other': '{n} minutes ago',
       'empty.pinned': 'No pinned sessions',
       'empty.attention': 'Nothing needs attention',
       'state.loading': 'Loading…',
@@ -83,6 +112,13 @@ window.__ModuleLoader__.load({
       'action.markRead': '既読にする',
       'settings.quickEntry': 'セッション聚焦ショートカットを表示',
       'settings.quickEntryDesc': '「新規セッション」の右に恒久的なショートカットボタンを常に表示します。オフにするとリスト入口のみ残ります。',
+      'time.ago.lessThanMinute': '1 分以内',
+      'time.ago.days.one': '{n} 日前',
+      'time.ago.days.other': '{n} 日前',
+      'time.ago.hours.one': '{n} 時間前',
+      'time.ago.hours.other': '{n} 時間前',
+      'time.ago.minutes.one': '{n} 分前',
+      'time.ago.minutes.other': '{n} 分前',
       'empty.pinned': 'ピン留めのセッションはありません',
       'empty.attention': '要対応のセッションはありません',
       'state.loading': '読み込み中…',
@@ -100,6 +136,13 @@ window.__ModuleLoader__.load({
       'action.markRead': 'Marcar como leída',
       'settings.quickEntry': 'Mostrar el acceso rápido de sesiones destacadas',
       'settings.quickEntryDesc': 'Mantiene un botón de acceso persistente junto a Nueva sesión; al desactivarlo, solo queda la entrada de la lista.',
+      'time.ago.lessThanMinute': 'hace menos de 1 minuto',
+      'time.ago.days.one': 'hace {n} día',
+      'time.ago.days.other': 'hace {n} días',
+      'time.ago.hours.one': 'hace {n} hora',
+      'time.ago.hours.other': 'hace {n} horas',
+      'time.ago.minutes.one': 'hace {n} minuto',
+      'time.ago.minutes.other': 'hace {n} minutos',
       'empty.pinned': 'No hay sesiones fijadas',
       'empty.attention': 'Ninguna sesión requiere atención',
       'state.loading': 'Cargando…',
@@ -117,6 +160,13 @@ window.__ModuleLoader__.load({
       'action.markRead': 'Marquer comme lue',
       'settings.quickEntry': 'Afficher l\'accès rapide aux sessions suivies',
       'settings.quickEntryDesc': 'Garde un bouton d\'accès persistent à côté de Nouvelle session ; désactivé, seule l\'entrée de la liste subsiste.',
+      'time.ago.lessThanMinute': 'il y a moins d\'1 minute',
+      'time.ago.days.one': 'il y a {n} jour',
+      'time.ago.days.other': 'il y a {n} jours',
+      'time.ago.hours.one': 'il y a {n} heure',
+      'time.ago.hours.other': 'il y a {n} heures',
+      'time.ago.minutes.one': 'il y a {n} minute',
+      'time.ago.minutes.other': 'il y a {n} minutes',
       'empty.pinned': 'Aucune session épinglée',
       'empty.attention': 'Aucune session ne nécessite une attention',
       'state.loading': 'Chargement…',
@@ -134,6 +184,13 @@ window.__ModuleLoader__.load({
       'action.markRead': 'Als gelesen markieren',
       'settings.quickEntry': 'Schnellzugriff für beobachtete Sitzungen anzeigen',
       'settings.quickEntryDesc': 'Platziert eine dauerhafte Schaltfläche neben „Neue Unterhaltung“; bei Aus bleibt nur der Listeneintrag.',
+      'time.ago.lessThanMinute': 'vor weniger als 1 Minute',
+      'time.ago.days.one': 'vor {n} Tag',
+      'time.ago.days.other': 'vor {n} Tagen',
+      'time.ago.hours.one': 'vor {n} Stunde',
+      'time.ago.hours.other': 'vor {n} Stunden',
+      'time.ago.minutes.one': 'vor {n} Minute',
+      'time.ago.minutes.other': 'vor {n} Minuten',
       'empty.pinned': 'Keine angehefteten Sitzungen',
       'empty.attention': 'Keine Sitzung braucht Aufmerksamkeit',
       'state.loading': 'Wird geladen…',
@@ -151,6 +208,13 @@ window.__ModuleLoader__.load({
       'action.markRead': 'Отметить прочитанным',
       'settings.quickEntry': 'Показывать быстрый вход отслеживаемых сессий',
       'settings.quickEntryDesc': 'Постоянная кнопка рядом с «Новый диалог»; при отключении остаётся только запись в списке.',
+      'time.ago.lessThanMinute': 'меньше минуты назад',
+      'time.ago.days.one': '{n} дн. назад',
+      'time.ago.days.other': '{n} дн. назад',
+      'time.ago.hours.one': '{n} ч. назад',
+      'time.ago.hours.other': '{n} ч. назад',
+      'time.ago.minutes.one': '{n} мин назад',
+      'time.ago.minutes.other': '{n} мин назад',
       'empty.pinned': 'Нет закреплённых сессий',
       'empty.attention': 'Нет сессий, требующих внимания',
       'state.loading': 'Загрузка…',
@@ -168,6 +232,13 @@ window.__ModuleLoader__.load({
       'action.markRead': 'Marcar como lida',
       'settings.quickEntry': 'Mostrar o acesso rápido das sessões em foco',
       'settings.quickEntryDesc': 'Mantém um botão persistente ao lado de Nova conversa; quando desativado, resta apenas a entrada da lista.',
+      'time.ago.lessThanMinute': 'há menos de 1 minuto',
+      'time.ago.days.one': 'há {n} dia',
+      'time.ago.days.other': 'há {n} dias',
+      'time.ago.hours.one': 'há {n} hora',
+      'time.ago.hours.other': 'há {n} horas',
+      'time.ago.minutes.one': 'há {n} minuto',
+      'time.ago.minutes.other': 'há {n} minutos',
       'empty.pinned': 'Nenhuma sessão fixada',
       'empty.attention': 'Nenhuma sessão precisa de atenção',
       'state.loading': 'Carregando…',
@@ -248,7 +319,7 @@ window.__ModuleLoader__.load({
       }
       attention.sort((a, b) => (b.row.updatedAt || 0) - (a.row.updatedAt || 0));
       recent.sort((a, b) => (b.row.updatedAt || 0) - (a.row.updatedAt || 0));
-      return { pinned, attention, recent: recent.slice(0, RECENT_LIMIT), counts: { running, attention: attentionCount, done } };
+      return { pinned, attention, recent, counts: { running, attention: attentionCount, done } };
     }
 
     const CSS = [
@@ -290,6 +361,7 @@ window.__ModuleLoader__.load({
       '.dsf-state-done{color:var(--dsw-alias-label-secondary);background:color-mix(in srgb,var(--dsw-alias-label-secondary) 12%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-label-secondary) 30%,transparent);}',
       '@media (prefers-reduced-motion: reduce){.dsf-state-running svg{animation:none;}}',
       '.dsf-title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+      '.dsf-ago{flex:none;font-size:11px;color:var(--dsw-alias-label-secondary);}',
       '.dsf-path{flex:0 1 auto;min-width:0;max-width:40%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--dsw-alias-label-secondary);font-size:11px;}',
       '.dsf-pills{display:flex;align-items:center;gap:4px;}',
       '.dsf-quick{position:relative;display:flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:inherit;cursor:pointer;}',
@@ -425,8 +497,9 @@ window.__ModuleLoader__.load({
 
         /** One Session row: state capsule, title, work directory.
          *  Unread capsules are buttons marking the Session read in place
-         *  (no navigation); the rest of the row still opens the Session. */
-        function SessionRow({ item, t, onOpen, rowProps }) {
+         *  (no navigation); the rest of the row still opens the Session.
+         *  `ago` renders a coarse "how long ago" label ahead of the capsule. */
+        function SessionRow({ item, t, onOpen, rowProps, ago }) {
           const st = statusOf(item, t);
           const dir = item.dir || '';
           // Keep the tail of long paths readable; the hover bubble carries the full path.
@@ -452,6 +525,7 @@ window.__ModuleLoader__.load({
             h('span', null, st.label),
           );
           return h('div', { className: 'dsf-row', ...(rowProps || {}) },
+            ago ? h('span', { className: 'dsf-ago' }, ago) : null,
             capsule,
             h('button', {
               type: 'button', className: 'dsf-row-main',
@@ -595,7 +669,11 @@ window.__ModuleLoader__.load({
             recent.length > 0 ? h(Section, {
               title: t('section.recent'), count: recent.length, emptyText: '',
             },
-              recent.map(item => h(SessionRow, { key: item.id, item, t, onOpen: openSession, rowProps: rowProps(item.dir, statusOf(item, t).label) })),
+              recent.map(item => h(SessionRow, {
+                key: item.id, item, t, onOpen: openSession,
+                ago: agoLabel(Date.now() - (item.row.updatedAt || 0), t),
+                rowProps: rowProps(item.dir, statusOf(item, t).label),
+              })),
             ) : null,
             tip !== null && Portal !== null ? h(Portal, null, h('div', {
               className: 'dsf-tip', role: 'tooltip',

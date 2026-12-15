@@ -16,9 +16,10 @@ you should look at:
   (an approval or a plan review), or have an unread completion, most
   recently active first. Archived, blank, and subagent Sessions are excluded:
   delegated subagent tasks are not your own unread work.
-- **Recently completed** — Sessions whose answer finished within the last 30
-  minutes (up to six, newest first), so a finished Session stays findable
-  before it leaves the focus view; it drops out when the window expires.
+- **Recently completed** — Sessions whose answer finished within the last 3
+  days, newest first, each row leading with a coarse "how long ago" label
+  (days, hours, minutes, or "less than 1 minute"), so a finished Session stays
+  findable before it leaves the focus view.
 
 Clicking a row opens that Session in the conversation view. A compact focus
 button with an attention badge also sits beside New Session, outside the
@@ -46,8 +47,9 @@ stay with the built-in session list; this panel only summarizes.
   完成轮次的会话，按最近活跃排序。
   已归档、空白以及子代理会话不会列出：子代理承接的委托任务不属于
   你本人的未读工作。
-- **最近完成** — 最近 30 分钟内回答完成的会话（最多 6 行，按完成时间
-  倒序）：刚跑完的会话不会静默消失，方便回找；超出窗口后自然退出面板。
+- **最近完成** — 最近 3 天内回答完成的会话，按最近时间倒序；行首显示粗粒度
+  相对时间（天 / 小时 / 分钟 / 不足 1 分钟）：刚跑完的会话不会静默消失，
+  方便回找。
 
 点击某一行会打开该会话。"新建会话"行右侧另有一个紧凑聚焦按钮（带需要
 关注计数徽标），位于滚动区之外、永远在"工作区"上方可见；悬浮显示名称
