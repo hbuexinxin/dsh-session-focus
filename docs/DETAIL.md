@@ -20,11 +20,14 @@ you should look at:
   minutes (up to six, newest first), so a finished Session stays findable
   before it leaves the focus view; it drops out when the window expires.
 
-Clicking a row opens that Session in the conversation view. Each row also
-shows the Session's work directory on the right, tail-truncated so it never
-leaves the panel; hovering the row reveals a bubble with the status and the
-full path. The sidebar entry shows icon+number pills for running, attention,
-and done counts (a single glyph on the collapsed rail).
+Clicking a row opens that Session in the conversation view. A compact focus
+button with an attention badge also sits beside New Session, outside the
+scroll region, so the entry stays visible above the workspace area; hovering
+it shows a name tip. Each row also shows the Session's work directory on the
+right, tail-truncated so it never leaves the panel; hovering the row reveals
+a bubble with the status and the full path. The sidebar entry shows
+icon+number pills for running, attention, and done counts (a single glyph on
+the collapsed rail).
 
 The panel reads the shared Session status and Workspace state, so it updates
 live as Sessions start, finish, or complete turns. Reading marks and pinning
@@ -45,10 +48,11 @@ stay with the built-in session list; this panel only summarizes.
 - **最近完成** — 最近 30 分钟内回答完成的会话（最多 6 行，按完成时间
   倒序）：刚跑完的会话不会静默消失，方便回找；超出窗口后自然退出面板。
 
-点击某一行会打开该会话。每行右侧显示会话所在工作目录（超长时保留
-尾部并省略），悬浮该行弹出气泡：首行状态、次行完整路径。侧边栏入口
-显示"图标+数字"药丸排（运行中 / 需要处理 / 已完成）；收起窄栏显示
-单个语义图标。
+点击某一行会打开该会话。"新建会话"行右侧另有一个紧凑聚焦按钮（带需要
+关注计数徽标），位于滚动区之外、永远在"工作区"上方可见；悬浮显示名称
+提示。每行右侧显示会话所在工作目录（超长时保留尾部并省略），悬浮该行
+弹出气泡：首行状态、次行完整路径。侧边栏入口显示"图标+数字"药丸排
+（运行中 / 需要处理 / 已完成）；收起窄栏显示单个语义图标。
 
 面板读取共享的会话状态与工作区数据，随会话开始、结束或完成轮次实时更新。
 已读/未读标记与置顶操作仍由内置会话列表负责，本面板只做汇总展示。

@@ -254,6 +254,12 @@ window.__ModuleLoader__.load({
       '.dsf-title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
       '.dsf-path{flex:0 1 auto;min-width:0;max-width:40%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--dsw-alias-label-secondary);font-size:11px;}',
       '.dsf-pills{display:flex;align-items:center;gap:4px;}',
+      '.dsf-quick{position:relative;display:flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:inherit;cursor:pointer;}',
+      '.dsf-quick:hover{background:var(--dsw-alias-bg-layer-2);}',
+      '.dsf-quick:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}',
+      '.dsf-quick::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:0;z-index:40;padding:4px 8px;border-radius:6px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary);font-size:11px;line-height:1.4;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s;}',
+      '.dsf-quick:hover::after,.dsf-quick:focus-visible::after{opacity:1;}',
+      '.dsf-quick-badge{position:absolute;top:-3px;right:-3px;min-width:14px;padding:1px 3px;border-radius:999px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base);font-size:9px;line-height:1.2;text-align:center;}',
       '.dsf-spill{display:flex;align-items:center;gap:3px;padding:2px 6px;border-radius:999px;border:1px solid transparent;font-size:10px;line-height:1.4;}',
       '.dsf-spill svg{width:10px;height:10px;display:block;}',
       '.dsf-spill-running{color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 40%,transparent);}',
@@ -269,9 +275,18 @@ window.__ModuleLoader__.load({
     // Plugin
     // ------------------------------------------------------------------
     return {
-      inject: ['slots', 'locale', 'uiWorkspace', 'remote', 'remote.sessionStatus'],
+      inject: ['slots', 'locale', 'uiWorkspace', 'remote', 'remote.sessionStatus', 'layout'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'dsh-session-focus: dictionaries');
+        // Styles live once at the document level: components mount and unmount
+        // (panel closed, no flagged sessions), but the sidebar quick button
+        // and its hover tip must keep their styling at all times.
+        ctx.effect(() => {
+          const style = document.createElement('style');
+          style.textContent = CSS;
+          document.head.appendChild(style);
+          return () => style.remove();
+        }, 'dsh-session-focus: styles');
 
         /** Sidebar row icon: a session list with an attention dot. */
         function FocusIcon(props) {
@@ -341,7 +356,6 @@ window.__ModuleLoader__.load({
             const kind = counts.running ? 'running' : 'pending';
             const icon = counts.running ? 'bolt' : 'hourglass';
             return h(React.Fragment, null,
-              h('style', null, CSS),
               h('span', { className: 'dsf-ico dsf-ico-' + kind, style: { flex: '0 0 auto' } },
                 h('svg', { viewBox: '0 0 24 24', width: 10, height: 10, 'aria-hidden': true }, ICONS[icon])),
             );
@@ -354,7 +368,6 @@ window.__ModuleLoader__.load({
             h('span', null, String(num)),
           ));
           return h(React.Fragment, null,
-            h('style', null, CSS),
             h('span', { className: 'dsf-pills' },
               pill('running', 'bolt', counts.running, t('chip.running')),
               pill('pending', 'hourglass', counts.attention, t('chip.pending')),
@@ -413,6 +426,37 @@ window.__ModuleLoader__.load({
           );
         }
 
+        /**
+         * Persistent quick entry on the New-session row (outside the scroll
+         * region, so it stays above the workspace area). Rendered as a
+         * fragment beside the shell's children so the row's flex geometry
+         * (button flex:1, gap 6px) stays intact.
+         */
+        function FocusQuickButton({ wide, children, useWorkspaces, useSessions, useSessionStatus }) {
+          const t = ctx.locale.bind(NS);
+          if (!wide) return h(React.Fragment, null, children);
+          const workspaces = useWorkspaces(snapshot => snapshot);
+          const sessions = useSessions(snapshot => snapshot);
+          const status = useSessionStatus(snapshot => snapshot);
+          const counts = computeFocus(workspaces, sessions, status).counts;
+          const flagged = counts.running + counts.attention;
+          return h(React.Fragment, null,
+            children,
+            h('button', {
+              type: 'button', className: 'dsf-quick',
+              'aria-label': t('panel.label'), 'data-tip': t('panel.label'),
+              onClick: () => ctx.layout.selectPanel(PANEL_ID),
+            },
+              h('svg', { viewBox: '0 0 36 36', width: 14, height: 14, 'aria-hidden': true, focusable: false },
+                h('rect', { x: 6, y: 8.2, width: 15, height: 3.4, rx: 1.7, fill: '#77809B' }),
+                h('rect', { x: 6, y: 16.3, width: 15, height: 3.4, rx: 1.7, fill: '#77809B' }),
+                h('rect', { x: 6, y: 24.4, width: 15, height: 3.4, rx: 1.7, fill: '#77809B' }),
+                h('circle', { cx: 27, cy: 18, r: 4.5, fill: '#E0A33E' })),
+              flagged > 0 ? h('span', { className: 'dsf-quick-badge' }, flagged > 99 ? '99+' : String(flagged)) : null,
+            ),
+          );
+        }
+
         function openSession(sessionId) {
           try {
             ctx.uiWorkspace.openSession(sessionId);
@@ -456,7 +500,6 @@ window.__ModuleLoader__.load({
           const status = props.useSessionStatus(snapshot => snapshot);
           if (workspaces.state === 'error') {
             return h('div', { className: 'dsf-panel' },
-              h('style', null, CSS),
               h('div', { className: 'dsf-header' }, t('panel.label')),
               h('div', { className: 'dsf-empty' }, t('state.error')),
             );
@@ -468,7 +511,6 @@ window.__ModuleLoader__.load({
           const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
           const above = tip !== null && tip.top > 120;
           return h('div', { className: 'dsf-panel' },
-            h('style', null, CSS),
             h('div', { className: 'dsf-header' }, t('panel.label')),
             h(Section, {
               title: t('section.pinned'), count: pinned.length,
@@ -510,6 +552,10 @@ window.__ModuleLoader__.load({
         ctx.slots.inject('sidebar.panellist.trailing', () => ctx.slots.register({
           name: 'sidebar.panellist.trailing', id: PANEL_ID, order: 30,
         }, StatusPills));
+
+        ctx.slots.inject('sidebar.session.action', () => ctx.slots.register({
+          name: 'sidebar.session.action', id: PANEL_ID, order: 10,
+        }, FocusQuickButton));
 
         ctx.slots.inject('main', () => ctx.slots.register({
           name: 'main', key: PANEL_ID, locale: NS,
