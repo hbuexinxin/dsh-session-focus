@@ -6,6 +6,12 @@ window.__ModuleLoader__.load({
     const PANEL_ID = 'session-focus';
     const NS = 'sessionFocus';
 
+    // Sessions finish silently otherwise: keep recently answered ones visible
+    // so the user can find their way back. Window and cap are constants here;
+    // promoting them to a Config row needs host→client plumbing (a follow-up).
+    const RECENT_WINDOW_MS = 30 * 60 * 1000;
+    const RECENT_LIMIT = 6;
+
     // ------------------------------------------------------------------
     // Dictionaries (the key-set source of truth is the Simplified Chinese set)
     // ------------------------------------------------------------------
@@ -13,6 +19,7 @@ window.__ModuleLoader__.load({
       'panel.label': '会话聚焦',
       'section.pinned': '置顶',
       'section.attention': '需要关注',
+      'section.recent': '最近完成',
       'chip.running': '正在回答',
       'chip.pending': '等待交互',
       'chip.unread': '未读',
@@ -26,6 +33,7 @@ window.__ModuleLoader__.load({
       'panel.label': 'Session focus',
       'section.pinned': 'Pinned',
       'section.attention': 'Needs attention',
+      'section.recent': 'Recently completed',
       'chip.running': 'Answering',
       'chip.pending': 'Waiting',
       'chip.unread': 'Unread',
@@ -39,6 +47,7 @@ window.__ModuleLoader__.load({
       'panel.label': '注目セッション',
       'section.pinned': 'ピン留め',
       'section.attention': '要対応',
+      'section.recent': '最近完了',
       'chip.running': '応答中',
       'chip.pending': '待機中',
       'chip.unread': '未読',
@@ -52,6 +61,7 @@ window.__ModuleLoader__.load({
       'panel.label': 'Sesiones destacadas',
       'section.pinned': 'Fijadas',
       'section.attention': 'Requieren atención',
+      'section.recent': 'Completadas recientemente',
       'chip.running': 'Respondiendo',
       'chip.pending': 'En espera',
       'chip.unread': 'No leídas',
@@ -65,6 +75,7 @@ window.__ModuleLoader__.load({
       'panel.label': 'Sessions suivies',
       'section.pinned': 'Épinglées',
       'section.attention': 'Nécessitent une attention',
+      'section.recent': 'Récemment terminées',
       'chip.running': 'En cours de réponse',
       'chip.pending': 'En attente',
       'chip.unread': 'Non lues',
@@ -78,6 +89,7 @@ window.__ModuleLoader__.load({
       'panel.label': 'Beobachtete Sitzungen',
       'section.pinned': 'Angeheftet',
       'section.attention': 'Braucht Aufmerksamkeit',
+      'section.recent': 'Kürzlich abgeschlossen',
       'chip.running': 'antwortet',
       'chip.pending': 'Wartet',
       'chip.unread': 'Ungelesen',
@@ -91,6 +103,7 @@ window.__ModuleLoader__.load({
       'panel.label': 'Отслеживаемые сессии',
       'section.pinned': 'Закреплённые',
       'section.attention': 'Требуют внимания',
+      'section.recent': 'Недавно завершённые',
       'chip.running': 'Отвечает',
       'chip.pending': 'Ожидание',
       'chip.unread': 'Не прочитано',
@@ -104,6 +117,7 @@ window.__ModuleLoader__.load({
       'panel.label': 'Sessões em foco',
       'section.pinned': 'Fixadas',
       'section.attention': 'Precisam de atenção',
+      'section.recent': 'Concluídas recentemente',
       'chip.running': 'Respondendo',
       'chip.pending': 'Aguardando',
       'chip.unread': 'Não lidas',
@@ -146,8 +160,8 @@ window.__ModuleLoader__.load({
      * Split the snapshots into the panel's two sections. Pinned keeps the
      * Host pin order and carries the same status flags; attention excludes
      * pinned ids and sorts by the latest durable update, newest first.
-     * `flagged` counts every Session needing attention, pinned or not, and
-     * drives the sidebar badge.
+     * `counts` feeds the sidebar pills: running / attention (pending or
+     * unread, not running) / done over every eligible listed Session.
      */
     function computeFocus(workspaces, sessions, status) {
       const byId = sessions.byId || {};
@@ -159,27 +173,36 @@ window.__ModuleLoader__.load({
       }
       const dirOf = (id, row) => row.cwd || workspacePaths.get(id) || '';
       const pinned = [];
-      let flagged = 0;
       for (const id of workspaces.pinnedSessionIds || []) {
         if (!eligible(id, byId, archived)) continue;
         const row = byId[id];
-        const item = Object.assign({ id, row, dir: dirOf(id, row) }, flagsFor(id, row, status));
-        if (item.needsAttention) flagged++;
-        pinned.push(item);
+        pinned.push(Object.assign({ id, row, dir: dirOf(id, row) }, flagsFor(id, row, status)));
       }
       const pinnedSet = new Set(pinned.map(item => item.id));
       const attention = [];
+      const recent = [];
+      let running = 0;
+      let attentionCount = 0;
+      let done = 0;
+      const now = Date.now();
       for (const id of sessions.ids || []) {
-        if (pinnedSet.has(id) || !eligible(id, byId, archived)) continue;
         const row = byId[id];
-        if (isSubagent(row)) continue;
-        const item = Object.assign({ id, row, dir: dirOf(id, row) }, flagsFor(id, row, status));
-        if (!item.needsAttention) continue;
-        flagged++;
-        attention.push(item);
+        if (!eligible(id, byId, archived) || isSubagent(row)) continue;
+        const flags = flagsFor(id, row, status);
+        if (flags.running) running++;
+        else if (flags.pending || flags.unread) attentionCount++;
+        else {
+          done++;
+          if (!pinnedSet.has(id) && now - (row.updatedAt || 0) <= RECENT_WINDOW_MS) {
+            recent.push(Object.assign({ id, row, dir: dirOf(id, row) }, flags));
+          }
+        }
+        if (pinnedSet.has(id) || !(flags.running || flags.pending || flags.unread)) continue;
+        attention.push(Object.assign({ id, row, dir: dirOf(id, row) }, flags));
       }
       attention.sort((a, b) => (b.row.updatedAt || 0) - (a.row.updatedAt || 0));
-      return { pinned, attention, flagged };
+      recent.sort((a, b) => (b.row.updatedAt || 0) - (a.row.updatedAt || 0));
+      return { pinned, attention, recent: recent.slice(0, RECENT_LIMIT), counts: { running, attention: attentionCount, done } };
     }
 
     const CSS = [
@@ -191,19 +214,37 @@ window.__ModuleLoader__.load({
       '.dsf-row{display:flex;align-items:center;gap:8px;width:100%;padding:7px 8px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;text-align:left;cursor:pointer;}',
       '.dsf-row:hover{background:var(--dsw-alias-bg-layer-2);}',
       '.dsf-row:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px;}',
-      '.dsf-slot{flex:0 0 58px;display:flex;align-items:center;}',
+      '.dsf-ico{flex:0 0 18px;display:flex;align-items:center;justify-content:center;}',
+      '.dsf-ico svg{width:14px;height:14px;display:block;}',
+      '.dsf-ico-running{color:var(--dsw-alias-state-success-primary);}',
+      '.dsf-ico-running svg{animation:dsf-pulse 2s ease-in-out infinite;}',
+      '.dsf-ico-pending{color:var(--dsw-alias-state-warn-primary);}',
+      '.dsf-ico-unread{color:var(--dsw-alias-brand-primary);}',
+      '.dsf-ico-failed{color:var(--dsw-alias-state-error-primary);}',
+      '.dsf-ico-done{color:var(--dsw-alias-label-secondary);}',
+      '@keyframes dsf-pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.55;transform:scale(1.12);}}',
+      '@media (prefers-reduced-motion: reduce){.dsf-ico-running svg{animation:none;}}',
+      '.dsf-state{display:flex;align-items:center;gap:4px;flex:0 0 auto;padding:2px 7px;border-radius:999px;border:1px solid transparent;font-size:11px;line-height:1.4;white-space:nowrap;}',
+      '.dsf-state svg{width:10px;height:10px;display:block;flex:none;}',
+      '.dsf-state-running{color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 40%,transparent);}',
+      '.dsf-state-running svg{animation:dsf-pulse 2s ease-in-out infinite;}',
+      '.dsf-state-pending{color:var(--dsw-alias-state-warn-primary);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 12%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 40%,transparent);}',
+      '.dsf-state-unread{color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 40%,transparent);}',
+      '.dsf-state-failed{color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 40%,transparent);}',
+      '.dsf-state-done{color:var(--dsw-alias-label-secondary);background:color-mix(in srgb,var(--dsw-alias-label-secondary) 12%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-label-secondary) 30%,transparent);}',
+      '@media (prefers-reduced-motion: reduce){.dsf-state-running svg{animation:none;}}',
       '.dsf-title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
       '.dsf-path{flex:0 1 auto;min-width:0;max-width:40%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--dsw-alias-label-secondary);font-size:11px;}',
-      '.dsf-pill{flex:none;font-size:11px;line-height:1;padding:3px 6px;border-radius:999px;border:1px solid transparent;white-space:nowrap;}',
-      '.dsf-pill-running{color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 40%,transparent);}',
-      '.dsf-pill-pending{color:var(--dsw-alias-state-warn-primary);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 12%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 40%,transparent);}',
-      '.dsf-pill-unread{color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 40%,transparent);}',
-      '.dsf-pill-failed{color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 40%,transparent);}',
-      '.dsf-pill-done{color:var(--dsw-alias-label-secondary);background:color-mix(in srgb,var(--dsw-alias-label-secondary) 12%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-label-secondary) 30%,transparent);}',
+      '.dsf-pills{display:flex;align-items:center;gap:4px;}',
+      '.dsf-spill{display:flex;align-items:center;gap:3px;padding:2px 6px;border-radius:999px;border:1px solid transparent;font-size:10px;line-height:1.4;}',
+      '.dsf-spill svg{width:10px;height:10px;display:block;}',
+      '.dsf-spill-running{color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 40%,transparent);}',
+      '.dsf-spill-pending{color:var(--dsw-alias-state-warn-primary);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 12%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 40%,transparent);}',
+      '.dsf-spill-done{color:var(--dsw-alias-label-secondary);background:color-mix(in srgb,var(--dsw-alias-label-secondary) 12%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-label-secondary) 30%,transparent);}',
       '.dsf-empty{font-size:12px;color:var(--dsw-alias-label-secondary);padding:4px 8px;}',
       '.dsf-tip{position:fixed;z-index:60;max-width:min(420px,calc(100vw - 32px));max-height:35vh;overflow:hidden;padding:8px 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary);font-size:12px;line-height:1.5;white-space:normal;overflow-wrap:anywhere;pointer-events:none;}',
-      '.dsf-badge{font-size:11px;line-height:1;padding:2px 5px;border-radius:999px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base);}',
-      '.dsf-badge-dot{display:inline-block;width:7px;height:7px;border-radius:999px;background:var(--dsw-alias-state-warn-primary);}',
+      '.dsf-tip-status{font-weight:600;}',
+      '.dsf-tip-path{color:var(--dsw-alias-label-secondary);margin-top:2px;}',
     ].join('\n');
 
     // ------------------------------------------------------------------
@@ -229,41 +270,83 @@ window.__ModuleLoader__.load({
           );
         }
 
+        /** Semantic status glyphs: shape carries the meaning, color assists. */
+        const ICONS = {
+          bolt: h('path', { d: 'M13 2 L6.5 13.2 H11.2 L11 22 L17.5 10.8 H12.8 Z', fill: 'currentColor' }),
+          hourglass: h('path', { d: 'M6 2 H18 V5 L13.2 12 L18 19 V22 H6 V19 L10.8 12 L6 5 Z', fill: 'currentColor' }),
+          envelope: [
+            h('rect', { x: 3, y: 5.5, width: 18, height: 13, rx: 2, fill: 'none', stroke: 'currentColor', strokeWidth: 2 }),
+            h('path', { d: 'M3.5 7 L12 13 L20.5 7', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+          ],
+          triangle: [
+            h('path', { d: 'M12 3.5 L21 19.5 H3 Z', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinejoin: 'round' }),
+            h('path', { d: 'M12 9.5 V14', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' }),
+            h('circle', { cx: 12, cy: 16.8, r: 1.2, fill: 'currentColor' }),
+          ],
+          check: h('path', { d: 'M5 12.5 L10 17.5 L19 7', fill: 'none', stroke: 'currentColor', strokeWidth: 2.5, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+        };
+
+        /** State key → glyph shape; colors come from the dsf-ico-<state> classes. */
+        const ICON_SHAPE = {
+          running: 'bolt',
+          pending: 'hourglass',
+          unread: 'envelope',
+          failed: 'triangle',
+          done: 'check',
+        };
+
+        /** Priority: answering > waiting > unread (failed first) > done. */
+        function statusOf(item, t) {
+          if (item.running) return { kind: 'running', label: t('chip.running') };
+          if (item.pending) return { kind: 'pending', label: t('chip.pending') };
+          if (item.unread) {
+            return item.failed
+              ? { kind: 'failed', label: t('chip.unread') }
+              : { kind: 'unread', label: t('chip.unread') };
+          }
+          return { kind: 'done', label: t('chip.done') };
+        }
+
         /**
-         * Trailing count badge: how many Sessions need attention right now.
-         * The expanded row shows a count pill; the collapsed rail only room
-         * for a small dot. It renders inside the row's button and holds no
-         * interactive elements.
+         * Trailing status pills: one icon+number pill per status group. The
+         * collapsed rail shows a single glyph. It renders inside the row's
+         * button and holds no interactive elements.
          */
-        function AttentionBadge(props) {
+        function StatusPills(props) {
+          const t = ctx.locale.bind(NS);
           const workspaces = props.useWorkspaces(snapshot => snapshot);
           const sessions = props.useSessions(snapshot => snapshot);
           const status = props.useSessionStatus(snapshot => snapshot);
-          const flagged = computeFocus(workspaces, sessions, status).flagged;
-          if (!flagged) return null;
+          const { counts } = computeFocus(workspaces, sessions, status);
+          if (!counts.running && !counts.attention) return null;
+          if (props.wide === false) {
+            const kind = counts.running ? 'running' : 'pending';
+            const icon = counts.running ? 'bolt' : 'hourglass';
+            return h(React.Fragment, null,
+              h('style', null, CSS),
+              h('span', { className: 'dsf-ico dsf-ico-' + kind, style: { flex: '0 0 auto' } },
+                h('svg', { viewBox: '0 0 24 24', width: 10, height: 10, 'aria-hidden': true }, ICONS[icon])),
+            );
+          }
+          const pill = (kind, icon, num, label) => (num === 0 ? null : h('span', {
+            className: 'dsf-spill dsf-spill-' + kind, role: 'img', 'aria-label': `${label} ${num}`,
+          },
+            h('svg', { viewBox: '0 0 24 24', width: 10, height: 10, 'aria-hidden': true }, ICONS[icon]),
+            h('span', null, String(num)),
+          ));
           return h(React.Fragment, null,
             h('style', null, CSS),
-            props.wide === false
-              ? h('span', { className: 'dsf-badge-dot', 'aria-hidden': true })
-              : h('span', { className: 'dsf-badge' }, flagged > 99 ? '99+' : String(flagged)),
+            h('span', { className: 'dsf-pills' },
+              pill('running', 'bolt', counts.running, t('chip.running')),
+              pill('pending', 'hourglass', counts.attention, t('chip.pending')),
+              pill('done', 'check', counts.done, t('chip.done')),
+            ),
           );
         }
 
-        /** Status capsule priority: answering > waiting > unread > done. */
-        function pillFor(item, t) {
-          if (item.running) return { cls: 'dsf-pill-running', text: t('chip.running') };
-          if (item.pending) return { cls: 'dsf-pill-pending', text: t('chip.pending') };
-          if (item.unread) {
-            return item.failed
-              ? { cls: 'dsf-pill-failed', text: t('chip.unread') }
-              : { cls: 'dsf-pill-unread', text: t('chip.unread') };
-          }
-          return { cls: 'dsf-pill-done', text: t('chip.done') };
-        }
-
-        /** One Session row: capsule slot, title, and the trailing work directory. */
+        /** One Session row: state capsule (icon + text), title, work directory. */
         function SessionRow({ item, t, onOpen, rowProps }) {
-          const pill = pillFor(item, t);
+          const st = statusOf(item, t);
           const dir = item.dir || '';
           // Keep the tail of long paths readable; the hover bubble carries the full path.
           const shortDir = dir.length > 44 ? `…${dir.slice(-43)}` : dir;
@@ -272,8 +355,10 @@ window.__ModuleLoader__.load({
             onClick: () => onOpen(item.id),
             ...(rowProps || {}),
           },
-            h('span', { className: 'dsf-slot' },
-              h('span', { className: 'dsf-pill ' + pill.cls }, pill.text)),
+            h('span', { className: 'dsf-state dsf-state-' + st.kind, role: 'img', 'aria-label': st.label },
+              h('svg', { viewBox: '0 0 24 24', width: 10, height: 10, 'aria-hidden': true, focusable: false },
+                ICONS[ICON_SHAPE[st.kind]]),
+              h('span', null, st.label)),
             h('span', { className: 'dsf-title' }, item.row.displayTitle),
             dir ? h('span', { className: 'dsf-path' }, shortDir) : null,
           );
@@ -302,14 +387,14 @@ window.__ModuleLoader__.load({
           const t = props.t || ((key) => key);
           const [tip, setTip] = React.useState(null);
           const Portal = typeof props.useDocumentPortal === 'function' ? props.useDocumentPortal() : null;
-          const showTip = (dir, rect) => {
-            if (dir) setTip({ dir, top: rect.top, bottom: rect.bottom, right: rect.right });
+          const showTip = (dir, label, rect) => {
+            if (dir || label) setTip({ dir, label, top: rect.top, bottom: rect.bottom, right: rect.right });
           };
           const hideTip = () => setTip(null);
-          const rowProps = (dir) => ({
-            onMouseEnter: (event) => showTip(dir, event.currentTarget.getBoundingClientRect()),
+          const rowProps = (dir, label) => ({
+            onMouseEnter: (event) => showTip(dir, label, event.currentTarget.getBoundingClientRect()),
             onMouseLeave: hideTip,
-            onFocus: (event) => showTip(dir, event.currentTarget.getBoundingClientRect()),
+            onFocus: (event) => showTip(dir, label, event.currentTarget.getBoundingClientRect()),
             onBlur: hideTip,
           });
           const workspaces = props.useWorkspaces(snapshot => snapshot);
@@ -322,7 +407,7 @@ window.__ModuleLoader__.load({
               h('div', { className: 'dsf-empty' }, t('state.error')),
             );
           }
-          const { pinned, attention } = computeFocus(workspaces, sessions, status);
+          const { pinned, attention, recent } = computeFocus(workspaces, sessions, status);
           const loading = workspaces.state === 'loading' || workspaces.phase === 'pending';
           const busyText = loading ? t('state.loading') : '';
           const vw = typeof window !== 'undefined' ? window.innerWidth : 1200;
@@ -335,14 +420,19 @@ window.__ModuleLoader__.load({
               title: t('section.pinned'), count: pinned.length,
               text: pinned.length === 0 && busyText !== '' ? busyText : t('empty.pinned'),
             },
-              pinned.map(item => h(SessionRow, { key: item.id, item, t, onOpen: openSession, rowProps: rowProps(item.dir) })),
+              pinned.map(item => h(SessionRow, { key: item.id, item, t, onOpen: openSession, rowProps: rowProps(item.dir, statusOf(item, t).label) })),
             ),
             h(Section, {
               title: t('section.attention'), count: attention.length,
               text: attention.length === 0 && busyText !== '' ? busyText : t('empty.attention'),
             },
-              attention.map(item => h(SessionRow, { key: item.id, item, t, onOpen: openSession, rowProps: rowProps(item.dir) })),
+              attention.map(item => h(SessionRow, { key: item.id, item, t, onOpen: openSession, rowProps: rowProps(item.dir, statusOf(item, t).label) })),
             ),
+            recent.length > 0 ? h(Section, {
+              title: t('section.recent'), count: recent.length, emptyText: '',
+            },
+              recent.map(item => h(SessionRow, { key: item.id, item, t, onOpen: openSession, rowProps: rowProps(item.dir, statusOf(item, t).label) })),
+            ) : null,
             tip !== null && Portal !== null ? h(Portal, null, h('div', {
               className: 'dsf-tip', role: 'tooltip',
               // Right-anchored so the shrink-to-fit width measures from the
@@ -351,7 +441,10 @@ window.__ModuleLoader__.load({
                 right: Math.max(16, vw - tip.right),
                 ...(above ? { bottom: vh - tip.top + 6 } : { top: tip.bottom + 6 }),
               },
-            }, tip.dir)) : null,
+            }, h(React.Fragment, null,
+              tip.label ? h('div', { className: 'dsf-tip-status' }, tip.label) : null,
+              tip.dir ? h('div', { className: 'dsf-tip-path' }, tip.dir) : null,
+            ))) : null,
           );
         }
 
@@ -362,7 +455,7 @@ window.__ModuleLoader__.load({
 
         ctx.slots.inject('sidebar.panellist.trailing', () => ctx.slots.register({
           name: 'sidebar.panellist.trailing', id: PANEL_ID, order: 30,
-        }, AttentionBadge));
+        }, StatusPills));
 
         ctx.slots.inject('main', () => ctx.slots.register({
           name: 'main', key: PANEL_ID, locale: NS,
