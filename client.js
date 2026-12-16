@@ -467,7 +467,10 @@ window.__ModuleLoader__.load({
 
     const CSS = [
       '.dsf-panel{display:flex;flex-direction:column;height:100%;overflow-y:auto;box-sizing:border-box;padding:16px 10px 32px;color:var(--dsw-alias-label-primary);}',
-      '.dsf-header{font-size:15px;font-weight:600;padding:0 8px 12px;}',
+      // When the frame's leading seat is mounted (collapsed macOS sidebar),
+      // start the panel heading at the frame's clearance so it clears the
+      // traffic lights and the leading controls instead of sitting under them.
+      '.dsf-header{font-size:15px;font-weight:600;padding:0 8px 12px;padding-left:max(8px,calc(var(--dsh-frame-leading-clearance,0px) - 10px));}',
       '.dsf-section{margin-bottom:18px;}',
       '.dsf-section-title{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary);padding:4px 8px;}',
       '.dsf-section-count{font-weight:400;}',
@@ -513,6 +516,22 @@ window.__ModuleLoader__.load({
       '.dsf-quick::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:0;z-index:40;padding:4px 8px;border-radius:6px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary);font-size:11px;line-height:1.4;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s;}',
       '.dsf-quick:hover::after,.dsf-quick:focus-visible::after{opacity:1;}',
       '.dsf-quick-badge{position:absolute;top:-3px;right:-3px;min-width:14px;padding:1px 3px;border-radius:999px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base);font-size:9px;line-height:1.2;text-align:center;}',
+      // Collapsed desktop sidebar: the frame's leading seat holds the reopen
+      // button and (to its right) New Session. When both exist, this overlay
+      // entry sits right after them. It also widens the frame's published
+      // leading clearance by its own width + gap, so the title row that pads
+      // by that clearance moves right and never overlaps the third button.
+      // The overlay lives in the window-chrome band, where macOS treats the
+      // title bar as draggable; opt this button out like the built-in leading
+      // controls, or mouse-down starts a window drag instead of a click.
+      '.dsf-leading-quick{display:none;position:absolute;top:11px;left:calc(var(--dsh-frame-leading-clearance,160px) - 36px);z-index:1;border-radius:var(--dsw-radius-sm,8px);color:var(--dsw-alias-label-secondary);-webkit-app-region:no-drag;app-region:no-drag;pointer-events:auto;}',
+      'body:has([data-shell-leading] button:not([data-sidebar-opener])) .dsf-leading-quick{display:flex;}',
+      // The extra clearance applies only while the setting is on and the
+      // shortcut is actually rendered; turning it off restores the built-in width.
+      'html[data-platform=darwin]:not([data-fullscreen]) body:has([data-shell-leading] button:not([data-sidebar-opener])):has(.dsf-leading-quick) [data-sidebar-collapsed]:has(> [data-shell-leading]){--dsh-frame-leading-clearance:196px;}',
+      'html[data-platform=darwin][data-fullscreen] body:has([data-shell-leading] button:not([data-sidebar-opener])):has(.dsf-leading-quick) [data-sidebar-collapsed]:has(> [data-shell-leading]){--dsh-frame-leading-clearance:120px;}',
+      'html[data-platform]:not([data-platform=darwin]) body:has([data-shell-leading] button:not([data-sidebar-opener])):has(.dsf-leading-quick) [data-sidebar-collapsed]:has(> [data-shell-leading]){--dsh-frame-leading-clearance:120px;}',
+      '.dsf-leading-quick:hover{background:var(--dsw-alias-interactive-bg-hover);}',
       '.dsf-setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 4px;}',
       '.dsf-setting-copy{min-width:0;}',
       '.dsf-setting-title{font-size:13px;color:var(--dsw-alias-label-primary);}',
@@ -716,6 +735,23 @@ window.__ModuleLoader__.load({
           );
         }
 
+        /** The focus shortcut itself, shared by the sidebar row and the
+         *  collapsed-sidebar top bar so both look and behave identically. */
+        function QuickButton({ t, flagged, className, onClick }) {
+          return h('button', {
+            type: 'button', className: className ? `dsf-quick ${className}` : 'dsf-quick',
+            'aria-label': t('panel.label'), 'data-tip': t('panel.label'),
+            onClick,
+          },
+            h('svg', { viewBox: '0 0 36 36', width: 14, height: 14, 'aria-hidden': true, focusable: false },
+              h('rect', { x: 6, y: 8.2, width: 15, height: 3.4, rx: 1.7, fill: '#77809B' }),
+              h('rect', { x: 6, y: 16.3, width: 15, height: 3.4, rx: 1.7, fill: '#77809B' }),
+              h('rect', { x: 6, y: 24.4, width: 15, height: 3.4, rx: 1.7, fill: '#77809B' }),
+              h('circle', { cx: 27, cy: 18, r: 4.5, fill: '#E0A33E' })),
+            flagged > 0 ? h('span', { className: 'dsf-quick-badge' }, flagged > 99 ? '99+' : String(flagged)) : null,
+          );
+        }
+
         /**
          * Persistent quick entry on the New-session row (outside the scroll
          * region, so it stays above the workspace area). Rendered as a
@@ -735,19 +771,34 @@ window.__ModuleLoader__.load({
           const flagged = counts.running + counts.attention;
           return h(React.Fragment, null,
             children,
-            h('button', {
-              type: 'button', className: 'dsf-quick',
-              'aria-label': t('panel.label'), 'data-tip': t('panel.label'),
+            h(QuickButton, {
+              t, flagged,
               onClick: () => ctx.layout.selectPanel(PANEL_ID),
-            },
-              h('svg', { viewBox: '0 0 36 36', width: 14, height: 14, 'aria-hidden': true, focusable: false },
-                h('rect', { x: 6, y: 8.2, width: 15, height: 3.4, rx: 1.7, fill: '#77809B' }),
-                h('rect', { x: 6, y: 16.3, width: 15, height: 3.4, rx: 1.7, fill: '#77809B' }),
-                h('rect', { x: 6, y: 24.4, width: 15, height: 3.4, rx: 1.7, fill: '#77809B' }),
-                h('circle', { cx: 27, cy: 18, r: 4.5, fill: '#E0A33E' })),
-              flagged > 0 ? h('span', { className: 'dsf-quick-badge' }, flagged > 99 ? '99+' : String(flagged)) : null,
-            ),
+            }),
           );
+        }
+
+        /**
+         * Shortcut shown right of the top New Session button when the desktop
+         * sidebar is collapsed: the sidebar row itself is hidden then, so the
+         * button lives in the frame's additive overlay layer. CSS reveals it
+         * only while the frame's leading seat actually shows New Session,
+         * places it exactly one 8px gap after those controls, and widens the
+         * frame's leading clearance so title rows clear the extra button.
+         */
+        function FocusLeadingQuickButton({ useWorkspaces, useSessions, useSessionStatus }) {
+          const t = ctx.locale.bind(NS);
+          const shown = React.useSyncExternalStore(subscribePref, getPref, getPref);
+          const workspaces = useWorkspaces(snapshot => snapshot);
+          const sessions = useSessions(snapshot => snapshot);
+          const status = useSessionStatus(snapshot => snapshot);
+          if (!shown) return null;
+          const counts = computeFocus(workspaces, sessions, status).counts;
+          const flagged = counts.running + counts.attention;
+          return h(QuickButton, {
+            t, flagged, className: 'dsf-leading-quick',
+            onClick: () => ctx.layout.selectPanel(PANEL_ID),
+          });
         }
 
         /** General Settings row: the quick-entry visibility switch. */
@@ -988,6 +1039,10 @@ window.__ModuleLoader__.load({
         ctx.slots.inject('sidebar.session.action', () => ctx.slots.register({
           name: 'sidebar.session.action', id: PANEL_ID, order: 10,
         }, FocusQuickButton));
+
+        ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+          name: 'shell.overlay', id: 'session-focus.leading-shortcut', order: 50,
+        }, FocusLeadingQuickButton));
 
         ctx.slots.inject('settings.general.item', () => ctx.slots.register({
           name: 'settings.general.item', id: 'session-focus-quick', order: 20,
