@@ -24,11 +24,18 @@ you should look at:
 Clicking a row opens that Session in the conversation view. A compact focus
 button with an attention badge also sits beside New Session, outside the
 scroll region, so the entry stays visible above the workspace area; hovering
-it shows a name tip. When the desktop sidebar is collapsed, the same shortcut
-(with its badge) appears in the frame's top-left leading controls, directly to
-the right of the New Session button, and returns to the sidebar row when the
-sidebar is reopened. Its visibility is a General Settings preference
-(Preferences group), on by default. Each row also shows the Session's work
+it shows a name tip. Clicking either quick shortcut opens a non-modal popover
+anchored beneath it (about 480px wide, internally scrollable, with no
+backdrop): the current conversation stays visible and active behind it, and
+the main column never navigates away. Toggling the trigger, choosing the
+close button, clicking outside, or pressing Escape dismisses it; choosing a
+row opens that Session and closes the popover. The sidebar navigation entry
+still opens the full main-column list page. When the desktop sidebar is
+collapsed, the same shortcut (with its badge) appears in the frame's top-left
+leading controls, directly to the right of the New Session button, and
+returns to the sidebar row when the sidebar is reopened. Its visibility is a
+General Settings preference (Preferences group), on by default. Each row also
+shows the Session's work
 directory on the right, tail-truncated so it never leaves the panel; hovering
 the row reveals a bubble with the status and the full path, while hovering
 the row title previews the Session's latest returned output: the Host
@@ -68,7 +75,7 @@ stay with the built-in session list; this panel only summarizes.
 
 点击某一行会打开该会话。"新建会话"行右侧另有一个紧凑聚焦按钮（带需要
 关注计数徽标），位于滚动区之外、永远在"工作区"上方可见；悬浮显示名称
-当 DSH 侧边栏收起时，同一快捷按钮移到主界面顶部左上角的"新建会话"图标按钮右侧继续显示（同样带需要关注计数徽标），重新展开侧边栏后回到列表上方；悬浮显示名称提示；其显隐可在设置→通用→偏好中配置（默认开启）。悬浮在任务标题文字上
+当 DSH 侧边栏收起时，同一快捷按钮移到主界面顶部左上角的"新建会话"图标按钮右侧继续显示（同样带需要关注计数徽标），重新展开侧边栏后回到列表上方；悬浮显示名称提示；点击任一快捷按钮会在按钮下方锚定弹出非模态会话列表浮层（约 480px 宽、内部可滚动、无遮罩），当前聊天保持可见可操作、主栏不跳转；再次点击触发按钮、点关闭、点浮层外或按 Esc 收起，点击列表中的会话才打开该会话并关闭浮层；左侧导航行仍打开主栏完整列表页。其显隐可在设置→通用→偏好中配置（默认开启）。悬浮在任务标题文字上
 则延迟预览最近返回输出：Host 投影 `sessionFocus.excerpt` 保留最近一条
 assistant 消息（最多 8000 字符；超出时从行边界截取尾部并标注已省略更早内容），
 按 Markdown 渲染，左对齐于标题文字并向右展开，落在标题上方或下方空间较大的一侧；标题与提示固定，正文

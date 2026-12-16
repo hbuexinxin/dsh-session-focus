@@ -160,11 +160,41 @@ window.__ModuleLoader__.load({
       return () => prefListeners.delete(listener);
     }
 
+    // Quick-button popover: one shared, non-modal floating list anchored to
+    // whichever shortcut opened it. Trigger buttons toggle it; a single
+    // overlay entry renders it so the current conversation stays mounted.
+    const POPOVER_ID = 'dsf-focus-popover';
+    const popoverListeners = new Set();
+    let popoverState = null;
+    function getPopoverState() {
+      return popoverState;
+    }
+    function subscribePopover(listener) {
+      popoverListeners.add(listener);
+      return () => popoverListeners.delete(listener);
+    }
+    function setPopoverState(next) {
+      if (popoverState === next) return;
+      popoverState = next;
+      for (const listener of popoverListeners) listener();
+    }
+    function closePopover() {
+      setPopoverState(null);
+    }
+    function togglePopover(anchorKey, trigger) {
+      if (popoverState !== null && popoverState.key === anchorKey) {
+        closePopover();
+        return;
+      }
+      setPopoverState({ key: anchorKey, trigger });
+    }
+
     // ------------------------------------------------------------------
     // Dictionaries (the key-set source of truth is the Simplified Chinese set)
     // ------------------------------------------------------------------
     const zh = {
       'panel.label': '会话聚焦',
+      'popover.close': '关闭',
       'section.pinned': '置顶',
       'section.attention': '需要关注',
       'section.recent': '最近完成',
@@ -193,6 +223,7 @@ window.__ModuleLoader__.load({
     };
     const en = {
       'panel.label': 'Session focus',
+      'popover.close': 'Close',
       'section.pinned': 'Pinned',
       'section.attention': 'Needs attention',
       'section.recent': 'Recently completed',
@@ -221,6 +252,7 @@ window.__ModuleLoader__.load({
     };
     const ja = {
       'panel.label': '注目セッション',
+      'popover.close': '閉じる',
       'section.pinned': 'ピン留め',
       'section.attention': '要対応',
       'section.recent': '最近完了',
@@ -249,6 +281,7 @@ window.__ModuleLoader__.load({
     };
     const es = {
       'panel.label': 'Sesiones destacadas',
+      'popover.close': 'Cerrar',
       'section.pinned': 'Fijadas',
       'section.attention': 'Requieren atención',
       'section.recent': 'Completadas recientemente',
@@ -277,6 +310,7 @@ window.__ModuleLoader__.load({
     };
     const fr = {
       'panel.label': 'Sessions suivies',
+      'popover.close': 'Fermer',
       'section.pinned': 'Épinglées',
       'section.attention': 'Nécessitent une attention',
       'section.recent': 'Récemment terminées',
@@ -305,6 +339,7 @@ window.__ModuleLoader__.load({
     };
     const de = {
       'panel.label': 'Beobachtete Sitzungen',
+      'popover.close': 'Schließen',
       'section.pinned': 'Angeheftet',
       'section.attention': 'Braucht Aufmerksamkeit',
       'section.recent': 'Kürzlich abgeschlossen',
@@ -333,6 +368,7 @@ window.__ModuleLoader__.load({
     };
     const ru = {
       'panel.label': 'Отслеживаемые сессии',
+      'popover.close': 'Закрыть',
       'section.pinned': 'Закреплённые',
       'section.attention': 'Требуют внимания',
       'section.recent': 'Недавно завершённые',
@@ -361,6 +397,7 @@ window.__ModuleLoader__.load({
     };
     const pt = {
       'panel.label': 'Sessões em foco',
+      'popover.close': 'Fechar',
       'section.pinned': 'Fixadas',
       'section.attention': 'Precisam de atenção',
       'section.recent': 'Concluídas recentemente',
@@ -532,6 +569,21 @@ window.__ModuleLoader__.load({
       'html[data-platform=darwin][data-fullscreen] body:has([data-shell-leading] button:not([data-sidebar-opener])):has(.dsf-leading-quick) [data-sidebar-collapsed]:has(> [data-shell-leading]){--dsh-frame-leading-clearance:120px;}',
       'html[data-platform]:not([data-platform=darwin]) body:has([data-shell-leading] button:not([data-sidebar-opener])):has(.dsf-leading-quick) [data-sidebar-collapsed]:has(> [data-shell-leading]){--dsh-frame-leading-clearance:120px;}',
       '.dsf-leading-quick:hover{background:var(--dsw-alias-interactive-bg-hover);}',
+      '.dsf-quick-open,.dsf-quick-open:hover{background:var(--dsw-alias-bg-layer-2);}',
+      '.dsf-leading-quick.dsf-quick-open,.dsf-leading-quick.dsf-quick-open:hover{background:var(--dsw-alias-interactive-bg-hover);}',
+      // Non-modal popover opened by the quick buttons: fixed, anchored under
+      // the trigger, above the frame but without any mask, so the current
+      // conversation stays visible and interactive behind it.
+      '.dsf-popover{position:fixed;z-index:60;display:flex;flex-direction:column;box-sizing:border-box;overflow:hidden;outline:none;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);box-shadow:0 12px 32px color-mix(in srgb,var(--dsw-alias-label-primary) 16%,transparent),0 2px 8px color-mix(in srgb,var(--dsw-alias-label-primary) 8%,transparent);-webkit-app-region:no-drag;app-region:no-drag;pointer-events:auto;animation:dsf-pop-in .14s var(--dsw-ease-out,ease-out);}',
+      '@keyframes dsf-pop-in{from{opacity:0;transform:translateY(-4px);}to{opacity:1;transform:none;}}',
+      '@media (prefers-reduced-motion: reduce){.dsf-popover{animation:none;}}',
+      '.dsf-popover-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 8px 9px 14px;border-bottom:1px solid var(--dsw-alias-border-l1);}',
+      '.dsf-popover-title{font-size:15px;font-weight:600;color:var(--dsw-alias-label-primary);}',
+      '.dsf-popover-close{flex:none;display:flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;}',
+      '.dsf-popover-close:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);}',
+      '.dsf-popover-close:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;}',
+      '.dsf-popover-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:10px 8px 14px;scrollbar-width:thin;}',
+      '.dsf-popover-body .dsf-section:last-child{margin-bottom:0;}',
       '.dsf-setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 4px;}',
       '.dsf-setting-copy{min-width:0;}',
       '.dsf-setting-title{font-size:13px;color:var(--dsw-alias-label-primary);}',
@@ -564,6 +616,9 @@ window.__ModuleLoader__.load({
       '.dsf-tip-note{font-size:11px;color:var(--dsw-alias-label-secondary);margin-top:2px;}',
       '.dsf-tip-hint{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;}',
       '.dsf-tip-scroll{color:var(--dsw-alias-label-secondary);}',
+      // position:fixed takes the DocumentPortal placeholder out of flow;
+      // display:none alone still inflated the auto-sized popover by a line.
+      '.dsf-tip-anchor{position:fixed;top:0;left:0;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none;}',
       '.dsf-md{font-size:13px;line-height:1.6;color:var(--dsw-alias-label-primary);}',
       '.dsf-md-p{margin:2px 0;}',
       '.dsf-md-h{font-weight:600;margin:4px 0 2px;}',
@@ -594,7 +649,6 @@ window.__ModuleLoader__.load({
           document.head.appendChild(style);
           return () => style.remove();
         }, 'dsh-session-focus: styles');
-
         /** Sidebar row icon: a session list with an attention dot. */
         function FocusIcon(props) {
           const size = props.size || 20;
@@ -736,12 +790,18 @@ window.__ModuleLoader__.load({
         }
 
         /** The focus shortcut itself, shared by the sidebar row and the
-         *  collapsed-sidebar top bar so both look and behave identically. */
-        function QuickButton({ t, flagged, className, onClick }) {
+         *  collapsed-sidebar top bar so both look and behave identically.
+         *  Both are popover triggers: clicking never switches the main view. */
+        function QuickButton({ t, flagged, className, popoverKey }) {
+          const popover = React.useSyncExternalStore(subscribePopover, getPopoverState, getPopoverState);
+          const expanded = Boolean(popover !== null && popover.key === popoverKey);
           return h('button', {
-            type: 'button', className: className ? `dsf-quick ${className}` : 'dsf-quick',
+            type: 'button',
+            className: (className ? `dsf-quick ${className}` : 'dsf-quick') + (expanded ? ' dsf-quick-open' : ''),
             'aria-label': t('panel.label'), 'data-tip': t('panel.label'),
-            onClick,
+            'aria-haspopup': 'dialog', 'aria-expanded': expanded ? 'true' : 'false',
+            'aria-controls': POPOVER_ID, 'data-dsf-popover-trigger': popoverKey,
+            onClick: (event) => togglePopover(popoverKey, event.currentTarget),
           },
             h('svg', { viewBox: '0 0 36 36', width: 14, height: 14, 'aria-hidden': true, focusable: false },
               h('rect', { x: 6, y: 8.2, width: 15, height: 3.4, rx: 1.7, fill: '#77809B' }),
@@ -772,8 +832,7 @@ window.__ModuleLoader__.load({
           return h(React.Fragment, null,
             children,
             h(QuickButton, {
-              t, flagged,
-              onClick: () => ctx.layout.selectPanel(PANEL_ID),
+              t, flagged, popoverKey: 'sidebar',
             }),
           );
         }
@@ -796,8 +855,7 @@ window.__ModuleLoader__.load({
           const counts = computeFocus(workspaces, sessions, status).counts;
           const flagged = counts.running + counts.attention;
           return h(QuickButton, {
-            t, flagged, className: 'dsf-leading-quick',
-            onClick: () => ctx.layout.selectPanel(PANEL_ID),
+            t, flagged, className: 'dsf-leading-quick', popoverKey: 'leading',
           });
         }
 
@@ -842,8 +900,11 @@ window.__ModuleLoader__.load({
             .catch((error) => console.warn('session-focus: mark read failed', sessionId, error));
         }
 
-        /** The main-column panel: pinned first, then sessions needing attention. */
-        function FocusPanel(props) {
+        /**
+         * State, derived lists and hover-preview behavior shared by the
+         * main-column panel and the quick-button popover.
+         */
+        function useFocusList(props) {
           const t = props.t || ((key) => key);
           const [tip, setTip] = React.useState(null);
           const tipTimer = React.useRef(0);
@@ -942,12 +1003,6 @@ window.__ModuleLoader__.load({
           const workspaces = props.useWorkspaces(snapshot => snapshot);
           const sessions = props.useSessions(snapshot => snapshot);
           const status = props.useSessionStatus(snapshot => snapshot);
-          if (workspaces.state === 'error') {
-            return h('div', { className: 'dsf-panel' },
-              h('div', { className: 'dsf-header' }, t('panel.label')),
-              h('div', { className: 'dsf-empty' }, t('state.error')),
-            );
-          }
           const { pinned, attention, recent } = computeFocus(workspaces, sessions, status);
           const loading = workspaces.state === 'loading' || workspaces.phase === 'pending';
           const busyText = loading ? t('state.loading') : '';
@@ -981,49 +1036,203 @@ window.__ModuleLoader__.load({
                 : { right, top: tip.bottom + tipGap };
             }
           }
-          return h('div', { className: 'dsf-panel' },
-            h('div', { className: 'dsf-header' }, t('panel.label')),
+          return {
+            t, workspaces, pinned, attention, recent, busyText,
+            rowProps, pathProps, titlePropsFor,
+            tip, Portal, tipStyle, tipBodyRef, overflowing,
+          };
+        }
+
+        /** Sections of the list; no hooks, reused inside both surfaces. */
+        function renderFocusRows(model, onOpen) {
+          const { t, workspaces, pinned, attention, recent, busyText, rowProps, pathProps, titlePropsFor } = model;
+          if (workspaces.state === 'error') {
+            return h('div', { className: 'dsf-empty' }, t('state.error'));
+          }
+          return h(React.Fragment, null,
             h(Section, {
               title: t('section.pinned'), count: pinned.length,
               text: pinned.length === 0 && busyText !== '' ? busyText : t('empty.pinned'),
             },
-              pinned.map(item => h(SessionRow, { key: item.id, item, t, onOpen: openSession, titleProps: titlePropsFor(item), rowProps: rowProps(item.dir, statusOf(item, t).label), pathProps: pathProps(item.dir, statusOf(item, t).label) })),
+              pinned.map(item => h(SessionRow, { key: item.id, item, t, onOpen, titleProps: titlePropsFor(item), rowProps: rowProps(item.dir, statusOf(item, t).label), pathProps: pathProps(item.dir, statusOf(item, t).label) })),
             ),
             h(Section, {
               title: t('section.attention'), count: attention.length,
               text: attention.length === 0 && busyText !== '' ? busyText : t('empty.attention'),
             },
-              attention.map(item => h(SessionRow, { key: item.id, item, t, onOpen: openSession, titleProps: titlePropsFor(item), rowProps: rowProps(item.dir, statusOf(item, t).label), pathProps: pathProps(item.dir, statusOf(item, t).label) })),
+              attention.map(item => h(SessionRow, { key: item.id, item, t, onOpen, titleProps: titlePropsFor(item), rowProps: rowProps(item.dir, statusOf(item, t).label), pathProps: pathProps(item.dir, statusOf(item, t).label) })),
             ),
             recent.length > 0 ? h(Section, {
               title: t('section.recent'), count: recent.length, emptyText: '',
             },
               recent.map(item => h(SessionRow, {
-                key: item.id, item, t, onOpen: openSession,
+                key: item.id, item, t, onOpen,
                 ago: agoLabel(Date.now() - (item.row.updatedAt || 0), t),
                 titleProps: titlePropsFor(item),
                 rowProps: rowProps(item.dir, statusOf(item, t).label),
                 pathProps: pathProps(item.dir, statusOf(item, t).label),
               })),
             ) : null,
-            tip !== null && Portal !== null && tipStyle !== null ? h(Portal, null, h('div', {
-              className: tip.mode === 'excerpt' ? 'dsf-tip dsf-tip-excerpt' : 'dsf-tip',
-              role: 'tooltip',
-              // The excerpt is left-anchored; the status/path bubble is right-anchored.
-              style: tipStyle,
-            }, tip.mode === 'excerpt' ? h(React.Fragment, null,
-              h('div', { className: 'dsf-tip-status' }, tip.title),
-              tip.clipped ? h('div', { className: 'dsf-tip-note' }, t('excerpt.clipped')) : null,
-              h('div', { ref: tipBodyRef, className: 'dsf-tip-body dsf-md' },
-                tip.text ? markdownNodes(tip.text) : t('excerpt.empty')),
-              h('div', { className: 'dsf-tip-path dsf-tip-hint' },
-                overflowing ? h('span', { className: 'dsf-tip-scroll' }, t('excerpt.scroll')) : null,
-                h('span', null, t('excerpt.hint')),
+          );
+        }
+
+        /**
+         * Hover-preview bubble, rendered through the document portal. Callers
+         * place it as a sibling of their surface, never inside the auto-sized
+         * popover body: the portal's placeholder node would otherwise add a
+         * blank line to the popover whenever a preview is shown.
+         */
+        function renderFocusTip(model) {
+          const { t, tip, Portal, tipStyle, tipBodyRef, overflowing } = model;
+          if (tip === null || Portal === null || tipStyle === null) return null;
+          return h('div', { className: 'dsf-tip-anchor' }, h(Portal, null, h('div', {
+            className: tip.mode === 'excerpt' ? 'dsf-tip dsf-tip-excerpt' : 'dsf-tip',
+            role: 'tooltip',
+            // The excerpt is left-anchored; the status/path bubble is right-anchored.
+            style: tipStyle,
+          }, tip.mode === 'excerpt' ? h(React.Fragment, null,
+            h('div', { className: 'dsf-tip-status' }, tip.title),
+            tip.clipped ? h('div', { className: 'dsf-tip-note' }, t('excerpt.clipped')) : null,
+            h('div', { ref: tipBodyRef, className: 'dsf-tip-body dsf-md' },
+              tip.text ? markdownNodes(tip.text) : t('excerpt.empty')),
+            h('div', { className: 'dsf-tip-path dsf-tip-hint' },
+              overflowing ? h('span', { className: 'dsf-tip-scroll' }, t('excerpt.scroll')) : null,
+              h('span', null, t('excerpt.hint')),
+            ),
+          ) : h(React.Fragment, null,
+            tip.label ? h('div', { className: 'dsf-tip-status' }, tip.label) : null,
+            tip.dir ? h('div', { className: 'dsf-tip-path' }, tip.dir) : null,
+          ))));
+        }
+
+        /** Full main-column panel opened from the sidebar navigation entry. */
+        function FocusPanel(props) {
+          const t = props.t || ctx.locale.bind(NS);
+          const model = useFocusList(Object.assign({}, props, { t }));
+          return h('div', { className: 'dsf-panel' },
+            h('div', { className: 'dsf-header' }, t('panel.label')),
+            renderFocusRows(model, openSession),
+            renderFocusTip(model),
+          );
+        }
+
+        /**
+         * Non-modal popover opened by the quick shortcut buttons. It is a
+         * frame-wide overlay surface, not a main-panel navigation: opening,
+         * closing, marking read, or hovering never changes the active view.
+         * Only choosing a row opens that Session and dismisses the popover.
+         */
+        function FocusPopover(props) {
+          const t = ctx.locale.bind(NS);
+          const state = React.useSyncExternalStore(subscribePopover, getPopoverState, getPopoverState);
+          const shown = React.useSyncExternalStore(subscribePref, getPref, getPref);
+          const rootRef = React.useRef(null);
+          const [, setViewportTick] = React.useState(0);
+          const model = useFocusList(Object.assign({}, props, { t }));
+          React.useEffect(() => {
+            if (!shown) closePopover();
+          }, [shown]);
+          React.useEffect(() => {
+            if (state === null) return undefined;
+            const resync = () => {
+              const trigger = state.trigger;
+              if (!trigger || !trigger.isConnected || trigger.getClientRects().length === 0) {
+                closePopover();
+                return;
+              }
+              setViewportTick(tick => (tick + 1) % 100000);
+            };
+            const onPointerDown = (event) => {
+              const target = event.target;
+              if (!(target instanceof Node)) {
+                closePopover();
+                return;
+              }
+              if (rootRef.current !== null && rootRef.current.contains(target)) return;
+              if (target instanceof Element && target.closest('[data-dsf-popover-trigger]') !== null) return;
+              closePopover();
+            };
+            const onKeyDown = (event) => {
+              if (event.key !== 'Escape') return;
+              event.preventDefault();
+              event.stopPropagation();
+              const trigger = state.trigger;
+              closePopover();
+              if (trigger && trigger.isConnected && typeof trigger.focus === 'function') {
+                try {
+                  trigger.focus({ preventScroll: true });
+                } catch { /* focus is best-effort */ }
+              }
+            };
+            document.addEventListener('pointerdown', onPointerDown, true);
+            document.addEventListener('keydown', onKeyDown, true);
+            window.addEventListener('resize', resync);
+            let observer = null;
+            if (typeof MutationObserver === 'function') {
+              observer = new MutationObserver(() => closePopover());
+              const frame = state.trigger && typeof state.trigger.closest === 'function'
+                ? state.trigger.closest('[data-sidebar-collapsed], [data-sidebar-drawer]')
+                : null;
+              if (frame !== null) {
+                observer.observe(frame, {
+                  attributes: true,
+                  attributeFilter: ['data-sidebar-collapsed', 'data-sidebar-drawer'],
+                });
+              }
+              observer.observe(document.documentElement, {
+                attributes: true,
+                attributeFilter: ['data-fullscreen'],
+              });
+            }
+            return () => {
+              document.removeEventListener('pointerdown', onPointerDown, true);
+              document.removeEventListener('keydown', onKeyDown, true);
+              window.removeEventListener('resize', resync);
+              if (observer !== null) observer.disconnect();
+            };
+          }, [state]);
+          React.useEffect(() => {
+            if (state !== null && rootRef.current !== null) {
+              try {
+                rootRef.current.focus({ preventScroll: true });
+              } catch { /* focus is best-effort */ }
+            }
+          }, [state]);
+          if (state === null || !shown) return null;
+          const trigger = state.trigger;
+          if (!trigger || !trigger.isConnected || trigger.getClientRects().length === 0) return null;
+          const vw = typeof window !== 'undefined' ? window.innerWidth : 1200;
+          const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+          const rect = trigger.getBoundingClientRect();
+          const width = Math.max(260, Math.min(480, vw - 24));
+          const left = Math.max(12, Math.min(rect.left, vw - width - 12));
+          const top = Math.round(rect.bottom + 8);
+          const maxHeight = Math.min(620, Math.max(200, vh - top - 12));
+          return h(React.Fragment, null,
+            h('div', {
+              ref: rootRef, id: POPOVER_ID, className: 'dsf-popover', role: 'dialog',
+              'aria-modal': 'false', 'aria-label': t('panel.label'), tabIndex: -1,
+              style: { left, top, width, maxHeight },
+            },
+              h('div', { className: 'dsf-popover-head' },
+                h('div', { className: 'dsf-popover-title' }, t('panel.label')),
+                h('button', {
+                  type: 'button', className: 'dsf-popover-close',
+                  'aria-label': t('popover.close'), title: t('popover.close'),
+                  onClick: closePopover,
+                },
+                  h('svg', { viewBox: '0 0 16 16', width: 12, height: 12, 'aria-hidden': true, focusable: false },
+                    h('path', { d: 'M4 4l8 8M12 4l-8 8', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' })),
+                ),
               ),
-            ) : h(React.Fragment, null,
-              tip.label ? h('div', { className: 'dsf-tip-status' }, tip.label) : null,
-              tip.dir ? h('div', { className: 'dsf-tip-path' }, tip.dir) : null,
-            ))) : null,
+              h('div', { className: 'dsf-popover-body' },
+                renderFocusRows(model, (sessionId) => {
+                  openSession(sessionId);
+                  closePopover();
+                }),
+              ),
+            ),
+            renderFocusTip(model),
           );
         }
 
@@ -1043,6 +1252,10 @@ window.__ModuleLoader__.load({
         ctx.slots.inject('shell.overlay', () => ctx.slots.register({
           name: 'shell.overlay', id: 'session-focus.leading-shortcut', order: 50,
         }, FocusLeadingQuickButton));
+
+        ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+          name: 'shell.overlay', id: 'session-focus.popover', order: 60,
+        }, FocusPopover));
 
         ctx.slots.inject('settings.general.item', () => ctx.slots.register({
           name: 'settings.general.item', id: 'session-focus-quick', order: 20,
