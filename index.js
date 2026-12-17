@@ -8,6 +8,11 @@ const excerptSchema = z.object({
   clipped: z.boolean(),
 });
 
+/** Durable background-job lifecycle facts for one Session. */
+const activitySchema = z.object({
+  activeJobs: z.array(z.string()),
+});
+
 /** Concatenate the text blocks of one assistant message. */
 function textOf(message) {
   if (!message || !Array.isArray(message.content)) return '';
@@ -56,4 +61,29 @@ export async function apply(ctx) {
     wire: { viewSchema: excerptSchema, view: (state) => state },
   });
   ctx.effect(() => () => { void handle.dispose(); }, 'session-focus: excerpt projection');
+
+  // Background jobs register and settle through log-only events on their
+  // owning Session. Folding those events gives the panel a cheap per-Session
+  // "still running" fact that survives reloads without opening job streams.
+  const activityHandle = await ctx.sessionProjections.register({
+    key: 'sessionFocus.activity',
+    stateSchema: activitySchema,
+    stateVersion: 1,
+    init: () => ({ activeJobs: [] }),
+    apply: (state, event) => {
+      if (!event) return state;
+      const jobId = event.data && event.data.jobId;
+      if (event.type === 'job/registered') {
+        if (typeof jobId !== 'string' || jobId === '' || state.activeJobs.includes(jobId)) return state;
+        return { activeJobs: [...state.activeJobs, jobId] };
+      }
+      if (event.type === 'job/settled') {
+        if (typeof jobId !== 'string' || !state.activeJobs.includes(jobId)) return state;
+        return { activeJobs: state.activeJobs.filter((id) => id !== jobId) };
+      }
+      return state;
+    },
+    wire: { viewSchema: activitySchema, view: (state) => state },
+  });
+  ctx.effect(() => () => { void activityHandle.dispose(); }, 'session-focus: activity projection');
 }

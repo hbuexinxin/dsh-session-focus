@@ -13,13 +13,29 @@ you should look at:
   failed unread, check = done); a Session with no active status shows the done
   capsule.
 - **Needs attention** — Sessions that are answering, waiting for your input
-  (an approval or a plan review), or have an unread completion, most
-  recently active first. Archived, blank, and subagent Sessions are excluded:
-  delegated subagent tasks are not your own unread work.
+  (an approval or a plan review), have an unread completion, or whose main
+  reply finished while subagents or background tasks still run, most recently
+  active first. Archived, blank, and subagent Sessions are excluded from the
+  list as rows: delegated subagent tasks are not your own unread work.
 - **Recently completed** — Sessions whose answer finished within the last 3
-  days, newest first, each row leading with a coarse "how long ago" label
-  (days, hours, minutes, or "less than 1 minute"), so a finished Session stays
-  findable before it leaves the focus view.
+  days and have no remaining background work, newest first, each row leading
+  with a coarse "how long ago" label (days, hours, minutes, or "less than 1
+  minute"), so a finished Session stays findable before it leaves the focus
+  view. Once remaining work settles, the Session moves here automatically.
+
+Background work stays visible: the Host projection `sessionFocus.activity`
+folds `job/registered` and `job/settled` lifecycle events to count the
+Session's own live background jobs (shell, terminal, workflow); running
+subagent descendants are counted separately by walking each Session's
+`subagentCatalog` projection and reading the live Session status. Jobs run
+inside a subagent belong to that subagent and are not double-counted as the
+parent's background tasks. A Session
+whose main state is done but still has work shows a blue activity capsule —
+subagent running, background task running, or "background work running" when
+both exist — with exact counts in its accessible title. While the main state
+stays answering, waiting, or unread, compact icon+count badges follow it. The
+sidebar pills add a blue background-running count alongside running,
+attention, and done, and the quick-button badge includes these Sessions.
 
 Clicking a row opens that Session in the conversation view. A compact focus
 button with an attention badge also sits beside New Session, outside the
@@ -50,8 +66,9 @@ bubble is pointer-transparent: leaving the title closes it at once, and the
 rows beneath stay hoverable and clickable even while it is shown. Committed
 turns refresh it, in-turn streaming tokens stay invisible for Sessions that
 are not open. The sidebar entry shows
-icon+number pills for running, attention, and done counts (a single glyph on
-the collapsed rail).
+icon+number pills for running, attention, active background work, and done
+counts (a single glyph on the collapsed rail, preferring running / attention
+and otherwise showing the activity glyph).
 
 The panel reads the shared Session status and Workspace state, so it updates
 live as Sessions start, finish, or complete turns. Reading marks and pinning
@@ -65,13 +82,23 @@ stay with the built-in session list; this panel only summarizes.
   每行行首为"图标+文字"状态胶囊（闪电=正在回答、沙漏=等待交互、
   信封=未读、三角=失败未读、对勾=已完成）；无活动状态的会话显示
   已完成胶囊。
-- **需要关注** — 正在回答、等待你处理（审批或计划审阅），或有未读
-  完成轮次的会话，按最近活跃排序。
-  已归档、空白以及子代理会话不会列出：子代理承接的委托任务不属于
+- **需要关注** — 正在回答、等待你处理（审批或计划审阅）、有未读完成轮次，
+  或主对话已完成但仍有子智能体 / 后台任务运行的会话，按最近活跃排序。
+  已归档、空白以及子代理会话不会作为列表行列出：子代理承接的委托任务不属于
   你本人的未读工作。
-- **最近完成** — 最近 3 天内回答完成的会话，按最近时间倒序；行首显示粗粒度
-  相对时间（天 / 小时 / 分钟 / 不足 1 分钟）：刚跑完的会话不会静默消失，
-  方便回找。
+- **最近完成** — 最近 3 天内回答完成且没有剩余后台工作的会话，按最近时间倒序；
+  行首显示粗粒度相对时间（天 / 小时 / 分钟 / 不足 1 分钟）：刚跑完的会话不会
+  静默消失，方便回找。剩余后台工作全部结束后会自动移入这里。
+
+后台活动同样可见：“后台任务”只统计会话自己拥有的任务——Host 投影
+`sessionFocus.activity` 折叠本会话的 `job/registered` 与 `job/settled` 生命周期
+事件（覆盖 shell、终端、workflow 等）；运行中的子智能体会话则沿各会话的
+`subagentCatalog` 投影递归查找，并以实时会话状态表判断是否运行。子智能体内部
+执行的命令属于该子智能体自身，不会重复算作父会话的后台任务。主对话已完成
+但仍有工作时，行首显示蓝色活动胶囊：子智能体运行中、后台任务运行中，或两者都
+有时的“后台仍在运行”，精确数量放在标题 / 无障碍标签中；主状态仍为正在回答、
+等待交互或未读时，胶囊后追加紧凑的图标+数字小药丸。侧边栏状态药丸新增蓝色
+“后台运行中”计数，快捷按钮徽标也会计入这些会话。
 
 点击某一行会打开该会话。"新建会话"行右侧另有一个紧凑聚焦按钮（带需要
 关注计数徽标），位于滚动区之外、永远在"工作区"上方可见；悬浮显示名称
